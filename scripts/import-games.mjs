@@ -53,3 +53,5 @@ if(flash)await copy('lib/ruffle');if(dos)await copy('lib/jsdos');
 if(selected.length){await fs.mkdir(path.join(pub,'game-source-notices'),{recursive:true});for(const n of ['README.md','LICENSE','LICENSE.md','NOTICE','COPYING'])if(await exists(path.join(source,n)))await fs.copyFile(path.join(source,n),path.join(pub,'game-source-notices',n));}
 await fs.writeFile(path.join(pub,'catalog.json'),JSON.stringify(records));
 await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log(report);
+
+await import('./merge-games.mjs');

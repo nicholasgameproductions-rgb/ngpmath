@@ -9,3 +9,7 @@ public/game-source-notices/
 import-report.json
 .wrangler/
 .env*
+
+.game-source-second/
+public/games/
+public/game-aliases.json
