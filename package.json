@@ -1,0 +1,15 @@
+{
+  "name": "ngpmath",
+  "version": "6.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "import-games": "node scripts/import-games.mjs",
+    "check": "node scripts/check.mjs",
+    "deploy": "npm run check && wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

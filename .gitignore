@@ -1,0 +1,11 @@
+node_modules/
+.game-source/
+public/r/
+public/d/
+public/e/
+public/lib/
+public/catalog.json
+public/game-source-notices/
+import-report.json
+.wrangler/
+.env*

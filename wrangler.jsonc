@@ -1,0 +1,13 @@
+{
+  "name": "ngpmath",
+  "compatibility_date": "2026-12-11",
+  "assets": {
+    "directory": "./public"
+  },
+  "routes": [
+    {
+      "pattern": "math.nicholasgp.lol",
+      "custom_domain": true
+    }
+  ]
+}
