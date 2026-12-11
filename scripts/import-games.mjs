@@ -18,7 +18,14 @@ const approvals=new Set(JSON.parse(await fs.readFile('approved-games.json','utf8
 const res=await fetch('https://raw.githubusercontent.com/HackerGavin/g/Main/d/index.json',{signal:AbortSignal.timeout(90000)});if(!res.ok)throw Error('Catalog HTTP '+res.status);
 const rows=decodeCatalog(Buffer.from(await res.arrayBuffer()));
 const clientBase='https://nicholasgp.lol/client/';
-const records=[{id:'ngp-wasm',title:'Minecraft 1.12.2 (NGP Client WASM)',type:'Minecraft',url:clientBase+'wasm/',original:clientBase+'wasm/',client:true},{id:'ngp-js',title:'Minecraft 1.12.2 (NGP Client JS)',type:'Minecraft',url:clientBase+'js/',original:clientBase+'js/',client:true}];
+const artBase='https://raw.githubusercontent.com/HackerGavin/g/Main';
+const clientArt='https://raw.githubusercontent.com/nicholasgameproductions-rgb/ngpclientfr/main/logo.png';
+// Git tree endpoints return full directory listings (unlike the 1000-item contents endpoint).
+const artFiles=new Set();
+for(const [dir,sha] of [['d','d6d8142a8effed7f0d3488f26e021ecf35e5cfa9'],['e','ef1ce340003848da73c120f4f3a79b39fdb77cfd']]){
+ try{const r=await fetch('https://api.github.com/repos/HackerGavin/g/git/trees/'+sha,{headers:{'User-Agent':'ngpmath-build'},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error(String(r.status));const j=await r.json();for(const f of j.tree||[])if(f.type==='blob')artFiles.add('/'+dir+'/'+f.path)}catch(e){console.warn('Artwork index unavailable:',dir,e.message)}
+}
+const records=[{id:'ngp-wasm',title:'Minecraft 1.12.2 (NGP Client WASM)',type:'Minecraft',url:clientBase+'wasm/',original:clientBase+'wasm/',client:true,image:clientArt},{id:'ngp-js',title:'Minecraft 1.12.2 (NGP Client JS)',type:'Minecraft',url:clientBase+'js/',original:clientBase+'js/',client:true,image:clientArt}];
 const selected=rows.filter(g=>safeRel(g.path)&&g.path.startsWith('/r/')&&(approvals.has(g.name)||approvals.has('g-'+Number(g.date).toString(36)))&&!/eaglercraft/i.test(g.name));
 if(selected.length){if(!await exists(path.join(source,'.git'))){git('clone','--depth','1','--filter=blob:none','--no-checkout','--branch','Main',repo,source)}git('-C',source,'sparse-checkout','init','--no-cone');const rel=[...new Set(selected.map(g=>g.path).concat('/lib/ruffle/','/lib/jsdos/'))];git('-C',source,'sparse-checkout','set','--no-cone','--',...rel);git('-C',source,'checkout','Main');}
 for(const dir of ['r','d','e','lib','game-source-notices'])await fs.rm(path.join(pub,dir),{recursive:true,force:true});
@@ -27,10 +34,10 @@ const copied=new Set();async function copy(rel){if(copied.has(rel))return;const 
 const seen=new Set();let flash=false,dos=false;
 for(const g of rows){if(typeof g.name!=='string'||!g.name.trim())continue;const id='g-'+Number(g.date).toString(36);if(seen.has(id))continue;seen.add(id);if(/eaglercraft/i.test(g.name)){report.replaced++;continue}
  const type=({html5:'HTML5',flash:'Flash',dos:'DOS'})[g.type]||'Other',original='https://nettleweb.com/'+Number(g.date).toString(36);
- const entry={id,title:g.name.trim(),type,original};
- // Original artwork is linked, not copied. Broken artwork falls back to a text tile.
- if(safeRel(g.prev)&&/^\/(d|e)\//.test(g.prev))entry.image='https://nettleweb.com'+webPath(g.prev);
- else entry.image='https://nettleweb.com/d/'+encodeURIComponent(g.name)+'.jpg';
+ const entry={id,title:g.name.trim(),type,original,tags:typeof g.tags==='string'?g.tags:''};
+ // Use the source repository's actual thumbnails, with the original site as fallback.
+ const art=safeRel(g.prev)&&/^\/(d|e)\//.test(g.prev)?g.prev:'/d/'+g.name+'.jpg';
+ if(artFiles.has(art)||artFiles.size===0||safeRel(g.prev)){entry.image=artBase+webPath(art);entry.imageFallback='https://nettleweb.com'+webPath(art);}
  if(safeRel(g.path)&&g.path.startsWith('/r/')){
    const rel=g.path.slice(1),approved=approvals.has(id)||approvals.has(g.name);
    if(approved&&await exists(path.join(source,rel))){const st=await fs.lstat(path.join(source,rel));let launch=webPath(g.path);
