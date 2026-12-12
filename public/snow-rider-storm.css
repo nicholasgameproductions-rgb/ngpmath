@@ -1,0 +1,11 @@
+/* Snow Rider's original iframe stays intact. This layer never captures input. */
+#stage.ngp-night{position:relative;isolation:isolate;--storm-light:0;background:#101827}
+#stage iframe.ngp-night-game{filter:brightness(calc(.72 + var(--storm-light,0)*.24)) saturate(.72) contrast(1.03);transition:filter 120ms linear}
+.ngp-storm-layer,.ngp-storm-rain,.ngp-storm-haze{position:absolute;inset:0;width:100%;height:100%;pointer-events:none!important;user-select:none}
+.ngp-storm-layer{z-index:2;overflow:hidden}
+.ngp-storm-haze{background:linear-gradient(180deg,rgba(18,30,59,.38),rgba(36,58,91,.17) 43%,rgba(18,31,48,.12) 100%),radial-gradient(ellipse at 53% 43%,transparent 38%,rgba(7,14,30,.28) 100%);mix-blend-mode:multiply;opacity:calc(1 - var(--storm-light,0)*.45)}
+.ngp-storm-rain{display:block}
+.ngp-storm-layer[hidden]{display:none!important}
+#storm-toggle[aria-pressed=true]{color:#b3d0ed;border-color:#43576e}
+#storm-toggle[aria-pressed=false]{color:var(--muted)}
+@media(prefers-reduced-motion:reduce){#stage iframe.ngp-night-game{transition:none}.ngp-storm-rain{display:none}}

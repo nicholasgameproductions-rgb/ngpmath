@@ -1,6 +1,13 @@
-import {spawnSync} from 'node:child_process';for(const file of ['public/app.js','public/emulator.js','scripts/import-games.mjs']){const r=spawnSync(process.execPath,['--check',file],{stdio:'inherit'});if(r.status!==0)throw Error('Syntax check failed: '+file)}
+import {spawnSync} from 'node:child_process';for(const file of ['public/app.js','public/emulator.js','public/snow-rider-storm.js','scripts/import-games.mjs','scripts/merge-games.mjs']){const r=spawnSync(process.execPath,['--check',file],{stdio:'inherit'});if(r.status!==0)throw Error('Syntax check failed: '+file)}
 import fs from 'node:fs/promises';import path from 'node:path';let count=0,bad=[];async function walk(dir){for(const e of await fs.readdir(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isSymbolicLink())throw Error('Symlink: '+p);if(e.isDirectory())await walk(p);else if(e.isFile()){count++;if((await fs.stat(p)).size>25*1024*1024)bad.push(p)}}}await walk('public');const catalog=JSON.parse(await fs.readFile('public/catalog.json','utf8'));if(!catalog.length||!catalog.some(g=>g.id==='ngp-wasm')||!catalog.some(g=>g.id==='ngp-js'))throw Error('Invalid library');console.log(count+' files, '+catalog.length+' entries; '+bad.length+' oversized');if(count>20000||bad.length){console.error(bad);process.exitCode=1}
 const normalized=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
 const names=new Set(),ids=new Set();
 for(const g of catalog){const k=normalized(g.title);if(names.has(k)||ids.has(g.id))throw Error('Duplicate '+g.title);names.add(k);ids.add(g.id);if(!g.url||!Number.isFinite(g.rank))throw Error('Unplayable entry '+g.title);if(g.local&&g.url.startsWith('/games/'))await fs.access('public'+g.url);}
 if(!catalog.some(g=>g.id==='b-snowrider3d'))throw Error('Second catalog missing Snow Rider');
+
+const storm=await fs.readFile('public/snow-rider-storm.js','utf8');
+const page=await fs.readFile('public/index.html','utf8');
+const shell=await fs.readFile('public/app.js','utf8');
+const weatherCss=await fs.readFile('public/snow-rider-storm.css','utf8');
+if(!page.includes('id="storm-toggle"')||!page.includes('/snow-rider-storm.js')||!shell.includes('g.id==="b-snowrider3d"')||!weatherCss.includes('pointer-events:none!important'))throw Error('Storm integration incomplete');
+const test=spawnSync(process.execPath,['--test','scripts/storm.test.mjs'],{stdio:'inherit'});if(test.status!==0)throw Error('Storm lifecycle test failed');
