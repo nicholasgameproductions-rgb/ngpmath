@@ -11,3 +11,5 @@ const shell=await fs.readFile('public/app.js','utf8');
 const weatherCss=await fs.readFile('public/snow-rider-storm.css','utf8');
 if(!page.includes('id="storm-toggle"')||!page.includes('/snow-rider-storm.js')||!shell.includes('g.id==="b-snowrider3d"')||!weatherCss.includes('pointer-events:none!important'))throw Error('Storm integration incomplete');
 const test=spawnSync(process.execPath,['--test','scripts/storm.test.mjs'],{stdio:'inherit'});if(test.status!==0)throw Error('Storm lifecycle test failed');
+
+if(!catalog.some(g=>g.id==='c-blockblast')||!catalog.some(g=>g.id==='c-idle-breakout'))throw Error('Third game collection missing');

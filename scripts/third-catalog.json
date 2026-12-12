@@ -1,0 +1,254 @@
+[
+  [
+    "blockblast",
+    "Block Blast",
+    "blockblast.png",
+    true
+  ],
+  [
+    "idle-breakout",
+    "Idle Breakout",
+    "idlebreakout.png",
+    true
+  ],
+  [
+    "drifthunters",
+    "Drift Hunters",
+    "drifthunters.png",
+    true
+  ],
+  [
+    "draw-the-hill",
+    "Draw the Hill",
+    "drawthehill.png",
+    true
+  ],
+  [
+    "getaway-shootout",
+    "Getaway Shootout",
+    "getawayshootout.png",
+    true
+  ],
+  [
+    "crossyroad",
+    "Crossy Road",
+    "crossyroad.png",
+    true
+  ],
+  [
+    "rooftopsnipers",
+    "Rooftop Snipers",
+    "rooftopsnipers.png",
+    true
+  ],
+  [
+    "adventurecapitalist",
+    "Adventure Capitalist",
+    "adventurecapitalist.png",
+    true
+  ],
+  [
+    "hideandsmash",
+    "Hide & Smash",
+    "hideandsmash.png",
+    true
+  ],
+  [
+    "retrobowlcollege",
+    "Retro Bowl College",
+    "retrobowlcollege.jpg",
+    true
+  ],
+  [
+    "btd5",
+    "Bloons Tower Defense 5",
+    "btd5.png",
+    true
+  ],
+  [
+    "mrmine",
+    "Mr. Mine",
+    "mrmine.png",
+    true
+  ],
+  [
+    "run2",
+    "Run 2",
+    "run2.png",
+    true
+  ],
+  [
+    "run3",
+    "Run 3",
+    "run3.png",
+    true
+  ],
+  [
+    "pvz",
+    "Plants vs. Zombies",
+    "pvz.png",
+    true
+  ],
+  [
+    "minesweeper",
+    "Minesweeper",
+    "minesweeper.png",
+    true
+  ],
+  [
+    "pixelgun",
+    "Pixel Gun",
+    "pixelgun.png",
+    true
+  ],
+  [
+    "googlesnake",
+    "Google Snake",
+    "googlesnake.jpg",
+    true
+  ],
+  [
+    "ngon",
+    "N-Gon",
+    "ngon.jpg",
+    true
+  ],
+  [
+    "basketballstars",
+    "Basketball Stars",
+    "basketballstars.png",
+    true
+  ],
+  [
+    "stacktris",
+    "Stacktris",
+    "stacktris.jpg",
+    true
+  ],
+  [
+    "drivemad",
+    "Drive Mad",
+    "drivemad.png",
+    true
+  ],
+  [
+    "paperio2",
+    "Paper.io 2",
+    "paperio2.png",
+    true
+  ],
+  [
+    "subway-surfers",
+    "Subway Surfers",
+    "https://img.poki.com/cdn-cgi/image/quality=78,width=314,height=314,fit=cover,f=auto/81a0a3f18cf0ee129e56edb50fc52c3b.png",
+    true
+  ],
+  [
+    "basketball-random",
+    "Basket Random",
+    "basketball-random.png",
+    false
+  ],
+  [
+    "pandemic2",
+    "Pandemic 2",
+    "pandemic2.png",
+    true
+  ],
+  [
+    "cupcake2048",
+    "Cupcake 2048",
+    "cupcake2048.png",
+    true
+  ],
+  [
+    "jetpack-joyride",
+    "Jetpack Joyride",
+    "jetpackjoyride.png",
+    true
+  ],
+  [
+    "sandboxels",
+    "Sandboxels",
+    "https://sandboxels.r74n.com/icons/icon.png",
+    true
+  ],
+  [
+    "tanktrouble",
+    "Tank Trouble",
+    "tanktrouble.png",
+    true
+  ],
+  [
+    "cut-the-rope",
+    "Cut the Rope",
+    "cuttherope.png",
+    true
+  ],
+  [
+    "dbz",
+    "DBZ Devolution",
+    "dbz.png",
+    true
+  ],
+  [
+    "slope",
+    "Slope",
+    "slope.png",
+    false
+  ],
+  [
+    "retro-bowl",
+    "Retro Bowl",
+    "retrobowl.jpg",
+    false
+  ],
+  [
+    "monkey-mart",
+    "Monkey Mart",
+    "monkeymart.png",
+    false
+  ],
+  [
+    "geodash",
+    "Geometry Dash",
+    "geodash.jpg",
+    false
+  ],
+  [
+    "ovo",
+    "OvO",
+    "ovo.jpg",
+    false
+  ],
+  [
+    "soccer-random",
+    "Soccer Random",
+    "soccerrandom.png",
+    false
+  ],
+  [
+    "volleyrandom",
+    "Volley Random",
+    "volleyrandom.png",
+    false
+  ],
+  [
+    "boxingrandom",
+    "Boxing Random",
+    "boxingrandom.png",
+    false
+  ],
+  [
+    "ducklife",
+    "Duck Life",
+    "ducklife.png",
+    false
+  ],
+  [
+    "2048",
+    "2048",
+    "2048.png",
+    false
+  ]
+]
