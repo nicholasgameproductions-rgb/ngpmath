@@ -3,7 +3,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 const other='gamesunborked/gamesunborked.github.io',site='https://gamesunborked.github.io/',raw='https://raw.githubusercontent.com/'+other+'/main/';
 const key=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
-const alias=new Map([['fireboyandwatergirlintheforesttemple','fireboyandwatergirl1'],['fireboyandwatergirl','fireboyandwatergirl1'],['chromedinosaur','chromedino'],['dinosaurgame','chromedino'],['thedinosaurgame','chromedino'],['retrobowl','retrobowl'],['minecraftclassic','minecraftclassic'],['basketballrandom','basketrandom'],['rooftopsniper','rooftopsnipers'],['bloonstd5','bloonstowerdefense5'],['plantsvzombies','plantsvszombies'],['ducklife1','ducklife'],['theworldshardestgame','worldshardestgame'],['theworldshardestgame2','worldshardestgame2'],['bloonstd5','bloonstowerdefense5'],['fnaf','fivenightsatfreddys'],['stickmanhook','stickmanhook'],['shellshockers','sh3llsh0ck'],['subwaysurfers','subwaysurfers']]);
+const alias=new Map([['fireboyandwatergirlintheforesttemple','fireboyandwatergirl1'],['fireboyandwatergirl','fireboyandwatergirl1'],['chromedinosaur','chromedino'],['dinosaurgame','chromedino'],['thedinosaurgame','chromedino'],['retrobowl','retrobowl'],['minecraftclassic','minecraftclassic'],['basketballrandom','basketrandom'],['rooftopsniper','rooftopsnipers'],['bloonstd5','bloonstowerdefense5'],['plantsvzombies','plantsvszombies'],['ducklife1','ducklife'],['theworldshardestgame','worldshardestgame'],['theworldshardestgame2','worldshardestgame2'],['bloonstd5','bloonstowerdefense5'],['fnaf','fivenightsatfreddys'],['stickmanhook','stickmanhook'],['shellshockers','sh3llsh0ck'],['subwaysurfers','subwaysurfers'],['fnaf1','fivenightsatfreddys'],['fnaf2','fivenightsatfreddys2'],['fnaf3','fivenightsatfreddys3'],['fnaf4','fivenightsatfreddys4'],['riddleschool1','riddleschool'],['bloonstd','bloonstowerdefense'],['bloonstd2','bloonstowerdefense2'],['bloonstd3','bloonstowerdefense3'],['bloonstd4','bloonstowerdefense4'],['sandtetris','sandtrix'],['solitare','solitaire']]);
 export const gameKey=s=>alias.get(key(s))||key(s);
 const best=['Minecraft 1.12.2 (NGP Client WASM)','Minecraft 1.12.2 (NGP Client JS)','Snow Rider 3D','Slope','Retro Bowl','Monkey Mart','Geometry Dash','OvO','1v1.LOL','Basket Random','Cookie Clicker','Moto X3M','Moto X3M 2','Eggy Car','Vex 7','Vex 6','Tunnel Rush','Subway Surfers','Run 3','Soccer Random','Boxing Random','Volley Random','BitLife','A Dance of Fire and Ice','10 Minutes Till Dawn','Papa’s Freezeria','Duck Life','Fireboy and Watergirl in the Forest Temple','2048','Hextris','A Dark Room','Pac-Man','Tetris','Snake','Flappy Bird','Chrome Dino','World’s Hardest Game','Bad Ice Cream','Riddle School'];
 const priority=new Map(best.map((s,i)=>[gameKey(s),i]));
@@ -91,9 +91,20 @@ for(const g of latest.games){
  if(prev){duplicates++;latestMatched++;prev.latest=true;idMap[g.id]=prev.id;if(g.image&&!prev.image)prev.image=g.image;else if(g.image&&!prev.imageFallback)prev.imageFallback=g.image;continue}
  merged.set(k,g);latestNew++;
 }
+const brow=JSON.parse(await fs.readFile('scripts/brow-catalog.json','utf8'));
+const browBase='https://browlu27.github.io/gamessite.github.io/';
+let browNew=0,browMatched=0;
+for(const item of brow){
+ const k=gameKey(item.title);if(!k||/minecraft|eaglercraft/i.test(item.title))continue;
+ const url=browBase+item.path.split('/').map(encodeURIComponent).join('/');
+ const image=item.image?browBase+item.image.split('/').map(encodeURIComponent).join('/'):undefined;
+ const prev=merged.get(k);
+ if(prev){duplicates++;browMatched++;prev.brow=true;idMap[item.id]=prev.id;if(image&&!prev.image)prev.image=image;else if(image&&!prev.imageFallback)prev.imageFallback=image;continue}
+ merged.set(k,{id:item.id,title:item.title,type:item.type,url,image,collection:'brow',brow:true,externalUnverified:true,popular:item.popular});browNew++;
+}
 const records=[...merged.values()];for(const g of records){if(curated.has(gameKey(g.title))||g.collection==='second'||g.client||g.local)g.curated=true;}
 for(const g of records){g.rank=priority.get(gameKey(g.title))??(100+(!g.image?200:0)+(g.curated?0:300)+(g.type==='HTML5'?0:100));if(g.collection==='duck')g.rank=650+Math.max(0,400-Math.min(400,g.duckVotes||0));g.shuffle=hash(g.id);delete g.original}
 records.sort((a,b)=>a.rank-b.rank||a.shuffle-b.shuffle);
 for(const k of Object.keys(idMap)){let target=idMap[k],n=0;while(idMap[target]&&n++<20)target=idMap[target];idMap[k]=target}
 await fs.writeFile('public/catalog.json',JSON.stringify(records));await fs.writeFile('public/game-aliases.json',JSON.stringify(idMap));
-const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,latest:latest.report,latestNew,latestMatched,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);
+const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,latest:latest.report,latestNew,latestMatched,browCandidates:brow.length,browNew,browMatched,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);

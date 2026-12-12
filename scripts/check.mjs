@@ -15,3 +15,5 @@ const page=await fs.readFile('public/index.html','utf8'),app=await fs.readFile('
 for(const m of app.matchAll(/\$\("([^"]+)"\)/g))if(!page.includes('id="'+m[1]+'"'))throw Error('Missing DOM element: '+m[1]);
 if(page.includes('snow-rider-storm.js')||app.includes('NGPStorm'))throw Error('Obsolete overlay is still active');
 if(!page.includes('id="random"')||!page.includes('data-collection="latest"'))throw Error('Library navigation incomplete');
+
+const brow=JSON.parse(await fs.readFile('scripts/brow-catalog.json','utf8'));if(!brow.length||!catalog.some(g=>g.brow))throw Error('Classic arcade catalog missing');if(brow.some(g=>!g.path||/minecraft|eaglercraft|emulation\//i.test(g.path)))throw Error('Invalid classic arcade entry');
