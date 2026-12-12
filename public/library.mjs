@@ -8,24 +8,45 @@ export const modernRank=g=>g.client? (g.id==="ngp-wasm"?-2:-1) : (g.type==="DOS"
 export const isModern=g=>Number.isFinite(modernRank(g));
 // Old game IDs can point in circles. Don't get stuck chasing that shit forever.
 export function migrateIds(ids,map){return [...new Set(ids.map(id=>{const seen=new Set();while(typeof map[id]==="string"&&!seen.has(id)){seen.add(id);id=map[id]}return id}))]}
-export function selectGames(games,{view="home",collection="",type="all",query="",sort="recommended",favorites=[],recent=[]}={}){
- const q=norm(query),fav=new Set(favorites),history=new Map(recent.map((id,i)=>[id,i]));
- const rows=games.filter(g=>{
- if(view==="saved"&&!fav.has(g.id)||view==="recent"&&!history.has(g.id))return false;
- if((g.launch==="unavailable"||g.launch==="external")&&view!=="saved"&&view!=="recent")return false;
- if(q&&!q.split(" ").every(t=>norm(g.title+" "+(g.tags||"")+" "+g.type).includes(t)))return false;
- if(type!=="all"&&g.type!==type)return false;
- if(collection==="modern"&&!isModern(g))return false;
- if(collection==="local"&&!g.local&&!g.client)return false;
- if(collection&&collection!=="modern"&&collection!=="local"&&!g[collection])return false;
- if(!q&&view==="home"&&type==="all"&&!collection&&!isModern(g))return false;
- return true});
- const rank=g=>Number.isFinite(g.rank)?g.rank:9999;
- const recommended=(a,b)=>{const x=modernRank(a),y=modernRank(b);return x===y?rank(a)-rank(b)||(a.shuffle??0)-(b.shuffle??0):x<y?-1:1};
- const cmp=(a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:"base"});
- const played=(a,b)=>(history.get(a.id)??Infinity)-(history.get(b.id)??Infinity)||rank(a)-rank(b);
- rows.sort(sort==="az"?cmp:sort==="za"?(a,b)=>cmp(b,a):sort==="played"||view==="recent"?played:(a,b)=>recommended(a,b)||cmp(a,b));
- return rows;
+export function selectGames(games, {
+  view = "home", collection = "", type = "all", query = "",
+  sort = "recommended", favorites = [], recent = []
+} = {}) {
+  const q = norm(query);
+  const words = q ? q.split(" ") : [];
+  const saved = new Set(favorites);
+  const history = new Map(recent.map((id, i) => [id, i]));
+  const personalView = view === "saved" || view === "recent";
+  const curatedHome = !q && view === "home" && type === "all" && !collection;
+
+  const rows = games.filter(g => {
+    if (view === "saved" && !saved.has(g.id)) return false;
+    if (view === "recent" && !history.has(g.id)) return false;
+    if (!personalView && !playable(g)) return false;
+    if (words.length) {
+      const haystack = norm(g.title + " " + (g.tags || "") + " " + g.type);
+      if (!words.every(word => haystack.includes(word))) return false;
+    }
+    if (type !== "all" && g.type !== type) return false;
+    if (collection === "modern" && !isModern(g)) return false;
+    if (collection === "local" && !g.local && !g.client) return false;
+    if (collection && collection !== "modern" && collection !== "local" && !g[collection]) return false;
+    return !curatedHome || isModern(g);
+  });
+
+  const rank = g => Number.isFinite(g.rank) ? g.rank : 9999;
+  const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, {numeric: true, sensitivity: "base"});
+  const byRecent = (a, b) => (history.get(a.id) ?? Infinity) - (history.get(b.id) ?? Infinity) || rank(a) - rank(b);
+  const byRecommendation = (a, b) => {
+    const x = modernRank(a), y = modernRank(b);
+    if (x !== y) return x < y ? -1 : 1;
+    return rank(a) - rank(b) || (a.shuffle ?? 0) - (b.shuffle ?? 0) || byTitle(a, b);
+  };
+
+  if (sort === "az") return rows.sort(byTitle);
+  if (sort === "za") return rows.sort((a, b) => byTitle(b, a));
+  if (sort === "played" || view === "recent") return rows.sort(byRecent);
+  return rows.sort(byRecommendation);
 }
 export function recommendations(games,current,n=6){games=games.filter(g=>g.launch!=="unavailable"&&g.launch!=="external");const modern=games.filter(g=>isModern(g)&&g.id!==current.id);if(isModern(current)&&modern.length>=n)games=modern;const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}
 
