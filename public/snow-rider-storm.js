@@ -43,11 +43,11 @@
     active = s;
     button.hidden = false;
 
-    function drop(initial=false,depth=random(.70,3.5)) {
+    function drop(initial=false,depth=random(.85,2.9)) {
       const aspect=s.w/Math.max(1,s.h),focal=.78;
       // A perspective volume in front of a moving camera: far rain is finer
       // and slower, near rain has wider, faster streaks and mild parallax.
-      return {x:random(-.64,.64)*aspect*depth/focal,y:(initial?random(-.52,.80):random(-.80,-.46))*depth/focal,z:depth,speed:random(1.1,1.8),length:random(.075,.13)};
+      return {x:random(-.58,.65)*aspect*depth/focal,y:(initial?random(-.32,.68):random(-.47,-.32))*depth/focal,z:depth,speed:random(.65,1.10),length:random(.065,.125)};
     }
     function resize(){
       const rect=stage.getBoundingClientRect();
@@ -56,14 +56,15 @@
       rain.width=Math.max(1,Math.round(s.w*dpr));rain.height=Math.max(1,Math.round(s.h*dpr));
       if(!ctx)return;
       ctx.setTransform(rain.width/s.w,0,0,rain.height/s.h,0,0);
-      const n=clamp(Math.round(s.w*s.h/5200),50,150);
-      s.drops=Array.from({length:n},()=>drop(true));
+      const n=clamp(Math.round(s.w*s.h/3000),95,240);
+      s.drops=Array.from({length:n},()=>drop(true));if(reduced.matches&&preferred)still();
     }
     s.resize=resize;
     function project(x,y,z){const f=s.h*.78/z;return [s.w*.5+x*f,s.h*.32+y*f]}
     function clear(){if(ctx)ctx.clearRect(0,0,s.w,s.h);stage.style.setProperty("--storm-light","0")}
+    function still(){if(!ctx||!preferred)return;ctx.clearRect(0,0,s.w,s.h);ctx.lineCap="round";for(const p of s.drops){const [x,y]=project(p.x,p.y,p.z),[tx,ty]=project(p.x+.03,p.y-p.length,p.z);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.strokeStyle="rgba(192,220,246,.42)";ctx.lineWidth=1;ctx.stroke()}}
     function stop(){cancelAnimationFrame(s.raf);s.raf=0;s.last=0;s.drawn=0;clear()}
-    function start(){if(!preferred||reduced.matches||document.hidden||!ctx||s.raf||active!==s)return;s.last=0;s.drawn=0;s.raf=requestAnimationFrame(tick)}
+    function start(){if(!preferred||document.hidden||!ctx||s.raf||active!==s)return;if(reduced.matches){still();return;}s.last=0;s.drawn=0;s.raf=requestAnimationFrame(tick)}
     function tick(now) {
       if(active!==s||!preferred||reduced.matches||document.hidden){s.raf=0;return}
       s.raf=requestAnimationFrame(tick);
@@ -72,22 +73,22 @@
       const dt=s.last?Math.min(.07,(now-s.last)/1000):0;
       s.last=now;s.drawn=now;s.time+=dt;
       ctx.clearRect(0,0,s.w,s.h);
-      const wind=.22+.11*Math.sin(s.time*.77)+.06*Math.sin(s.time*2.1);
-      const approach=.16;
+      const wind=.32+.08*Math.sin(s.time*.55)+.035*Math.sin(s.time*1.7);
+      const approach=.09;
       const batches=[[],[],[]];
       for(let i=0;i<s.drops.length;i++){
         let p=s.drops[i];
         p.x-=wind*dt;p.y+=p.speed*dt;p.z-=approach*dt;
-        if(p.z<.64){s.drops[i]=drop(true,3.5);continue}
+        if(p.z<.70){s.drops[i]=drop(true,2.9);continue}
         const [x,y]=project(p.x,p.y,p.z);
-        if(y>s.h+55||x < -100||x>s.w+100){s.drops[i]=drop(false);continue}
+        if(y>s.h+45||x < -65||x>s.w+85){s.drops[i]=drop(x < -65 || x>s.w+85);continue}
         const duration=p.length/p.speed;
         const [tx,ty]=project(p.x+wind*duration,p.y-p.length,p.z+approach*duration);
         const band=p.z<1.15?2:p.z<2.05?1:0;
         batches[band].push([x,y,tx,ty]);
       }
-      const colors=["rgba(164,193,227,.16)","rgba(185,210,239,.26)","rgba(211,230,250,.38)"];
-      for(let i=0;i<3;i++){ctx.beginPath();ctx.strokeStyle=colors[i];ctx.lineWidth=[.65,.95,1.35][i];for(const [x,y,tx,ty] of batches[i]){ctx.moveTo(x,y);ctx.lineTo(tx,ty)}ctx.stroke()}
+      const colors=["rgba(175,201,235,.35)","rgba(198,221,248,.48)","rgba(221,239,255,.63)"];ctx.lineCap="round";
+      for(let i=0;i<3;i++){ctx.beginPath();ctx.strokeStyle=colors[i];ctx.lineWidth=[.8,1.1,1.45][i];for(const [x,y,tx,ty] of batches[i]){ctx.moveTo(x,y);ctx.lineTo(tx,ty)}ctx.stroke()}
       if(s.time>=s.flashAt){
         // One soft lightning pulse, separated by long intervals. No strobe.
         const x=random(.22,.78)*s.w;
