@@ -1,11 +1,20 @@
-/* Visual-only nighttime color grade. Keep the sled, obstacles and HUD readable. */
-#stage.ngp-night{position:relative;isolation:isolate;--storm-light:0;background:#080f1e}
-#stage iframe.ngp-night-game{filter:brightness(calc(.43 + var(--storm-light,0)*.25)) sepia(.43) hue-rotate(168deg) saturate(1.55) contrast(.98);transition:filter 140ms ease-out}
-.ngp-storm-layer,.ngp-storm-rain,.ngp-storm-haze{position:absolute;inset:0;width:100%;height:100%;pointer-events:none!important;user-select:none}
-.ngp-storm-layer{z-index:2;overflow:hidden}
-.ngp-storm-haze{background:radial-gradient(ellipse at 52% 43%,rgba(62,88,132,.07) 0%,transparent 41%,rgba(3,8,21,.27) 100%),linear-gradient(180deg,rgba(5,13,35,.24) 0%,rgba(15,32,61,.10) 54%,rgba(4,12,25,.08) 100%);opacity:calc(1 - var(--storm-light,0)*.60)}
-.ngp-storm-rain{display:block;z-index:1}
+/* A reversible visual treatment of the existing, unmodified Unity player. */
+#stage.ngp-night{position:relative;isolation:isolate;background:#050b15}
+#stage iframe.ngp-night-game{filter:brightness(.34) saturate(.58) contrast(1.12);transition:filter .18s ease;position:relative;z-index:0}
+.ngp-storm-layer,.ngp-storm-layer>div{position:absolute;inset:0;pointer-events:none!important;user-select:none}
+.ngp-storm-layer{z-index:5;overflow:hidden}
 .ngp-storm-layer[hidden]{display:none!important}
-#storm-toggle[aria-pressed=true]{color:#b3d0ed;border-color:#43576e}
-#storm-toggle[aria-pressed=false]{color:var(--muted)}
-@media(prefers-reduced-motion:reduce){#stage iframe.ngp-night-game{transition:none}}
+.ngp-storm-haze{background:linear-gradient(180deg,rgba(3,10,30,.45),rgba(19,43,91,.24) 45%,rgba(8,21,49,.17)),radial-gradient(ellipse at 50% 55%,transparent 36%,rgba(0,4,17,.35) 100%)}
+.ngp-rain-far,.ngp-rain-mid,.ngp-rain-near{background-repeat:repeat;animation-play-state:paused!important;will-change:background-position}
+.ngp-rain-far{background-image:url('/weather/rain-far.svg');background-size:300px 240px;animation:rain-far 2.6s linear infinite}
+.ngp-rain-mid{background-image:url('/weather/rain-mid.svg');background-size:360px 300px;animation:rain-mid 1.7s linear infinite}
+.ngp-rain-near{background-image:url('/weather/rain-near.svg');background-size:420px 360px;animation:rain-near 1.13s linear infinite}
+.ngp-moving .ngp-rain-far,.ngp-moving .ngp-rain-mid,.ngp-moving .ngp-rain-near,.ngp-moving .ngp-storm-lightning{animation-play-state:running!important}
+@keyframes rain-far{from{background-position:0 0}to{background-position:-300px 720px}}
+@keyframes rain-mid{from{background-position:0 0}to{background-position:-360px 900px}}
+@keyframes rain-near{from{background-position:0 0}to{background-position:-420px 1080px}}
+.ngp-storm-lightning{opacity:0;background:radial-gradient(ellipse at 55% 0%,rgba(189,215,255,.45),rgba(121,163,239,.15) 60%,transparent);animation:storm-flash 26s linear infinite;animation-play-state:paused!important}
+@keyframes storm-flash{0%,73%,77%,100%{opacity:0}74%{opacity:.52}75.2%{opacity:.15}}
+#storm-toggle[aria-pressed=true],#rain-toggle[aria-pressed=true],#music-toggle[aria-pressed=true]{color:#b3d0ed;border-color:#43576e}
+#storm-volume{width:72px;accent-color:#c0d7ef;align-self:center}
+@media(prefers-reduced-motion:reduce){#stage iframe.ngp-night-game{transition:none}.ngp-storm-lightning{animation:none!important}}
