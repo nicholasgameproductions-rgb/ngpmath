@@ -3,7 +3,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 const other='gamesunborked/gamesunborked.github.io',site='https://gamesunborked.github.io/',raw='https://raw.githubusercontent.com/'+other+'/main/';
 const key=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
-const alias=new Map([['fireboyandwatergirlintheforesttemple','fireboyandwatergirl1'],['fireboyandwatergirl','fireboyandwatergirl1'],['chromedinosaur','chromedino'],['dinosaurgame','chromedino'],['thedinosaurgame','chromedino'],['retrobowl','retrobowl'],['minecraftclassic','minecraftclassic'],['basketballrandom','basketrandom'],['rooftopsniper','rooftopsnipers'],['bloonstd5','bloonstowerdefense5'],['plantsvzombies','plantsvszombies'],['ducklife1','ducklife']]);
+const alias=new Map([['fireboyandwatergirlintheforesttemple','fireboyandwatergirl1'],['fireboyandwatergirl','fireboyandwatergirl1'],['chromedinosaur','chromedino'],['dinosaurgame','chromedino'],['thedinosaurgame','chromedino'],['retrobowl','retrobowl'],['minecraftclassic','minecraftclassic'],['basketballrandom','basketrandom'],['rooftopsniper','rooftopsnipers'],['bloonstd5','bloonstowerdefense5'],['plantsvzombies','plantsvszombies'],['ducklife1','ducklife'],['theworldshardestgame','worldshardestgame'],['theworldshardestgame2','worldshardestgame2'],['bloonstd5','bloonstowerdefense5'],['fnaf','fivenightsatfreddys'],['stickmanhook','stickmanhook'],['shellshockers','sh3llsh0ck'],['subwaysurfers','subwaysurfers']]);
 export const gameKey=s=>alias.get(key(s))||key(s);
 const best=['Minecraft 1.12.2 (NGP Client WASM)','Minecraft 1.12.2 (NGP Client JS)','Snow Rider 3D','Slope','Retro Bowl','Monkey Mart','Geometry Dash','OvO','1v1.LOL','Basket Random','Cookie Clicker','Moto X3M','Moto X3M 2','Eggy Car','Vex 7','Vex 6','Tunnel Rush','Subway Surfers','Run 3','Soccer Random','Boxing Random','Volley Random','BitLife','A Dance of Fire and Ice','10 Minutes Till Dawn','Papa’s Freezeria','Duck Life','Fireboy and Watergirl in the Forest Temple','2048','Hextris','A Dark Room','Pac-Man','Tetris','Snake','Flappy Bird','Chrome Dino','World’s Hardest Game','Bad Ice Cream','Riddle School'];
 const priority=new Map(best.map((s,i)=>[gameKey(s),i]));
@@ -57,9 +57,35 @@ for(const [slug,title,art,prefer] of third){
  else{merged.set(k,g);added++}
  curated.set(k,true);
 }
+// Fourth catalog is a checked-in metadata snapshot, not a copy of proprietary games.
+const duck=JSON.parse(await fs.readFile('scripts/duck-catalog.json','utf8'));
+let duckNew=0,duckMatched=0,duckSkipped=0;
+const duckNewKeys=new Set();
+for(const item of duck){
+ const title=item.title.trim(),k=gameKey(title),id='d-'+item.id;
+ if(!k||/minecraft|eaglercraft/i.test(title)){duckSkipped++;continue}
+ // Utilities, emulators without a game, and virtual museum are not standalone games.
+ if(/^(gba applications|digital museum)$/i.test(title)){duckSkipped++;continue}
+ let u;try{u=new URL(item.url);if(u.protocol!=='https:'||u.username||u.password)throw Error('invalid')}catch{duckSkipped++;continue}
+ const prev=merged.get(k);
+ if(prev){
+   duplicates++;duckMatched++;idMap[id]=prev.id;prev.duck=true;prev.duckVotes=Math.max(prev.duckVotes||0,item.votes);
+   if(item.image&&!prev.image)prev.image=item.image;else if(item.image&&!prev.imageFallback&&item.image!==prev.image)prev.imageFallback=item.image;
+   continue;
+ }
+ const g={id,title,type:'HTML5',url:u.href,collection:'duck',duck:true,duckVotes:item.votes,tags:item.tags||'',image:item.image,externalUnverified:true};
+ merged.set(k,g);duckNewKeys.add(k);duckNew++;
+}
+// Check provider reachability for a representative set of the most popular new games.
+// HTTP success is not proof of gameplay; new entries stay out of the recommended library.
+const samples=[...merged.values()].filter(g=>g.collection==='duck').sort((a,b)=>b.duckVotes-a.duckVotes).slice(0,12);
+const health=await Promise.all(samples.map(async g=>{
+ try{const r=await fetch(g.url,{redirect:'follow',signal:AbortSignal.timeout(6500),headers:{'User-Agent':'Mozilla/5.0 NGP-Math-Link-Check'}});const status=r.status;await r.body?.cancel();return {id:g.id,status}}catch(e){return {id:g.id,status:null}}
+}));
+for(const h of health){const g=samples.find(x=>x.id===h.id);if(g)g.httpStatus=h.status}
 const records=[...merged.values()];for(const g of records){if(curated.has(gameKey(g.title))||g.collection==='second'||g.client||g.local)g.curated=true;}
-for(const g of records){g.rank=priority.get(gameKey(g.title))??(100+(!g.image?200:0)+(g.curated?0:300)+(g.type==='HTML5'?0:100));g.shuffle=hash(g.id);delete g.original}
+for(const g of records){g.rank=priority.get(gameKey(g.title))??(100+(!g.image?200:0)+(g.curated?0:300)+(g.type==='HTML5'?0:100));if(g.collection==='duck')g.rank=650+Math.max(0,400-Math.min(400,g.duckVotes||0));g.shuffle=hash(g.id);delete g.original}
 records.sort((a,b)=>a.rank-b.rank||a.shuffle-b.shuffle);
 for(const k of Object.keys(idMap)){let target=idMap[k],n=0;while(idMap[target]&&n++<20)target=idMap[target];idMap[k]=target}
 await fs.writeFile('public/catalog.json',JSON.stringify(records));await fs.writeFile('public/game-aliases.json',JSON.stringify(idMap));
-const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);
+const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);
