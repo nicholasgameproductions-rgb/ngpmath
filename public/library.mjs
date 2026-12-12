@@ -12,12 +12,12 @@ export function selectGames(games,{view="home",collection="",type="all",query=""
  const rows=games.filter(g=>{
  if(view==="saved"&&!fav.has(g.id)||view==="recent"&&!history.has(g.id))return false;
  if((g.launch==="unavailable"||g.launch==="external")&&view!=="saved"&&view!=="recent")return false;
- if(q)return q.split(" ").every(t=>norm(g.title+" "+(g.tags||"")+" "+g.type).includes(t));
+ if(q&&!q.split(" ").every(t=>norm(g.title+" "+(g.tags||"")+" "+g.type).includes(t)))return false;
  if(type!=="all"&&g.type!==type)return false;
  if(collection==="modern"&&!isModern(g))return false;
  if(collection==="local"&&!g.local&&!g.client)return false;
  if(collection&&collection!=="modern"&&collection!=="local"&&!g[collection])return false;
- if(view==="home"&&type==="all"&&!collection&&!isModern(g))return false;
+ if(!q&&view==="home"&&type==="all"&&!collection&&!isModern(g))return false;
  return true});
  const rank=g=>Number.isFinite(g.rank)?g.rank:9999;
  const recommended=(a,b)=>{const x=modernRank(a),y=modernRank(b);return x===y?rank(a)-rank(b)||(a.shuffle??0)-(b.shuffle??0):x<y?-1:1};
@@ -27,3 +27,5 @@ export function selectGames(games,{view="home",collection="",type="all",query=""
  return rows;
 }
 export function recommendations(games,current,n=6){games=games.filter(g=>g.launch!=="unavailable"&&g.launch!=="external");const modern=games.filter(g=>isModern(g)&&g.id!==current.id);if(isModern(current)&&modern.length>=n)games=modern;const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}
+
+export const playable=g=>g.launch!=='external'&&g.launch!=='unavailable';
