@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {gnGames,isMaddox} from './gn-games.mjs';
 const other='gamesunborked/gamesunborked.github.io',site='https://gamesunborked.github.io/',raw='https://raw.githubusercontent.com/'+other+'/main/';
 const key=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
-const alias=new Map([['fireboyandwatergirlintheforesttemple','fireboyandwatergirl1'],['fireboyandwatergirl','fireboyandwatergirl1'],['chromedinosaur','chromedino'],['dinosaurgame','chromedino'],['thedinosaurgame','chromedino'],['retrobowl','retrobowl'],['minecraftclassic','minecraftclassic'],['basketballrandom','basketrandom'],['rooftopsniper','rooftopsnipers'],['bloonstd5','bloonstowerdefense5'],['plantsvzombies','plantsvszombies'],['ducklife1','ducklife'],['theworldshardestgame','worldshardestgame'],['theworldshardestgame2','worldshardestgame2'],['bloonstd5','bloonstowerdefense5'],['fnaf','fivenightsatfreddys'],['stickmanhook','stickmanhook'],['shellshockers','sh3llsh0ck'],['subwaysurfers','subwaysurfers'],['fnaf1','fivenightsatfreddys'],['fnaf2','fivenightsatfreddys2'],['fnaf3','fivenightsatfreddys3'],['fnaf4','fivenightsatfreddys4'],['riddleschool1','riddleschool'],['bloonstd','bloonstowerdefense'],['bloonstd2','bloonstowerdefense2'],['bloonstd3','bloonstowerdefense3'],['bloonstd4','bloonstowerdefense4'],['sandtetris','sandtrix'],['solitare','solitaire']]);
+const alias=new Map([['fireboyandwatergirlintheforesttemple','fireboyandwatergirl1'],['fireboyandwatergirl','fireboyandwatergirl1'],['chromedinosaur','chromedino'],['dinosaurgame','chromedino'],['thedinosaurgame','chromedino'],['retrobowl','retrobowl'],['minecraftclassic','minecraftclassic'],['basketballrandom','basketrandom'],['rooftopsniper','rooftopsnipers'],['bloonstd5','bloonstowerdefense5'],['plantsvzombies','plantsvszombies'],['ducklife1','ducklife'],['theworldshardestgame','worldshardestgame'],['theworldshardestgame2','worldshardestgame2'],['bloonstd5','bloonstowerdefense5'],['fnaf','fivenightsatfreddys'],['stickmanhook','stickmanhook'],['shellshockers','sh3llsh0ck'],['subwaysurfers','subwaysurfers'],['fnaf1','fivenightsatfreddys'],['fnaf2','fivenightsatfreddys2'],['fnaf3','fivenightsatfreddys3'],['fnaf4','fivenightsatfreddys4'],['riddleschool1','riddleschool'],['bloonstd','bloonstowerdefense'],['bloonstd2','bloonstowerdefense2'],['bloonstd3','bloonstowerdefense3'],['bloonstd4','bloonstowerdefense4'],['sandtetris','sandtrix'],['solitare','solitaire'],['crossyroads','crossyroad'],['blockblast','blockblast'],['sh3llsh0ck','sh3llsh0ck']]);
 export const gameKey=s=>alias.get(key(s))||key(s);
 const best=['Minecraft 1.12.2 (NGP Client WASM)','Minecraft 1.12.2 (NGP Client JS)','Snow Rider 3D','Slope','Retro Bowl','Monkey Mart','Geometry Dash','OvO','1v1.LOL','Basket Random','Cookie Clicker','Moto X3M','Moto X3M 2','Eggy Car','Vex 7','Vex 6','Tunnel Rush','Subway Surfers','Run 3','Soccer Random','Boxing Random','Volley Random','BitLife','A Dance of Fire and Ice','10 Minutes Till Dawn','Papa’s Freezeria','Duck Life','Fireboy and Watergirl in the Forest Temple','2048','Hextris','A Dark Room','Pac-Man','Tetris','Snake','Flappy Bird','Chrome Dino','World’s Hardest Game','Bad Ice Cream','Riddle School'];
 const priority=new Map(best.map((s,i)=>[gameKey(s),i]));
@@ -39,8 +40,9 @@ function artwork(slug){
  return list.find(x=>score(x)>=55)?.path;
 }
 const old=JSON.parse(await fs.readFile('public/catalog.json','utf8')),merged=new Map(),idMap={};
-let archiveOnly=0,duplicates=0,added=0;
-function add(g){const k=gameKey(g.title);if(!k)return;const prev=merged.get(k);if(!prev){merged.set(k,g);return}duplicates++;const winner=quality(g)>quality(prev)?g:prev,loser=winner===g?prev:g;if(!winner.image&&loser.image){winner.image=loser.image;winner.imageFallback=loser.imageFallback}else if(winner.image&&loser.image&&winner.image!==loser.image)winner.imageFallback=loser.image;idMap[loser.id]=winner.id;merged.set(k,winner)}
+let archiveOnly=0,duplicates=0,added=0,maddoxRemoved=0;
+const retired=JSON.parse(await fs.readFile('scripts/retired-game-ids.json','utf8'));
+function add(g){if(isMaddox(g.url)){retired.push({id:g.id,title:g.title});maddoxRemoved++;return}const k=gameKey(g.title);if(!k)return;const prev=merged.get(k);if(!prev){merged.set(k,g);return}duplicates++;const winner=quality(g)>quality(prev)?g:prev,loser=winner===g?prev:g;if(!winner.image&&loser.image){winner.image=loser.image;winner.imageFallback=loser.imageFallback}else if(winner.image&&loser.image&&winner.image!==loser.image)winner.imageFallback=loser.image;idMap[loser.id]=winner.id;merged.set(k,winner)}
 // Archive-only records are not displayed as playable games. Keep their count in the build report.
 for(const g of old){if(!g.url){archiveOnly++;continue}add(g)}
 for(const [slug,title] of links){if(excluded.has(slug)||/^minecraft|eagler/i.test(slug))continue;const art=artwork(slug),local=localSlugs.has(slug);const g={id:'b-'+slug,title:title.replace(/^(Papa's )(.+)/i,(_,p,s)=>p+s.replace(/\b\w/g,c=>c.toUpperCase())),type:'HTML5',url:local?'/games/'+slug+'/index.html':site+encodeURIComponent(slug)+'/',local,collection:'second',tags:''};if(art)g.image=raw+art.split('/').map(encodeURIComponent).join('/');const oldMatch=old.find(x=>gameKey(x.title)===gameKey(g.title));if(oldMatch?.image){if(g.image)g.imageFallback=oldMatch.image;else{g.image=oldMatch.image;g.imageFallback=oldMatch.imageFallback}}add(g);added++}
@@ -63,6 +65,7 @@ let duckNew=0,duckMatched=0,duckSkipped=0;
 const duckNewKeys=new Set();
 for(const item of duck){
  const title=item.title.trim(),k=gameKey(title),id='d-'+item.id;
+ if(isMaddox(item.url)){retired.push({id,title});maddoxRemoved++;continue}
  if(!k||/minecraft|eaglercraft/i.test(title)){duckSkipped++;continue}
  // Utilities, emulators without a game, and virtual museum are not standalone games.
  if(/^(gba applications|digital museum)$/i.test(title)){duckSkipped++;continue}
@@ -86,6 +89,7 @@ for(const h of health){const g=samples.find(x=>x.id===h.id);if(g)g.httpStatus=h.
 const {latestGames}=await import('./latest-games.mjs');
 const latest=await latestGames();let latestNew=0,latestMatched=0;
 for(const g of latest.games){
+ if(isMaddox(g.url)){retired.push({id:g.id,title:g.title});maddoxRemoved++;continue}
  const k=gameKey(g.title);if(!k||/minecraft|eaglercraft/i.test(g.title))continue;
  const prev=merged.get(k);
  if(prev){duplicates++;latestMatched++;prev.latest=true;idMap[g.id]=prev.id;if(g.image&&!prev.image)prev.image=g.image;else if(g.image&&!prev.imageFallback)prev.imageFallback=g.image;continue}
@@ -102,9 +106,26 @@ for(const item of brow){
  if(prev){duplicates++;browMatched++;prev.brow=true;idMap[item.id]=prev.id;if(image&&!prev.image)prev.image=image;else if(image&&!prev.imageFallback)prev.imageFallback=image;continue}
  merged.set(k,{id:item.id,title:item.title,type:item.type,url,image,collection:'brow',brow:true,externalUnverified:true,popular:item.popular});browNew++;
 }
+// Use the original developer's current public PolyTrack build, never the retired host.
+const polyKey=gameKey('PolyTrack'),polyPrev=merged.get(polyKey);
+const poly={id:polyPrev?.id||'polytrack-official',title:'PolyTrack',type:'HTML5',url:'https://app-polytrack.kodub.com/0.6.3/',image:polyPrev?.image,imageFallback:polyPrev?.imageFallback,curated:true,collection:'official'};
+merged.set(polyKey,poly);
+const gn=await gnGames();let gnNew=0,gnMatched=0;
+for(const g of gn.games){
+ const k=gameKey(g.title);if(!k||isMaddox(g.url))continue;
+ const prev=merged.get(k);
+ if(prev){duplicates++;gnMatched++;prev.gn=true;idMap[g.id]=prev.id;if(g.image&&!prev.image)prev.image=g.image;else if(g.image&&!prev.imageFallback)prev.imageFallback=g.image;continue}
+ merged.set(k,g);gnNew++;
+}
+// Restore old bookmarks/favorites only when a non-Maddox title is actually available.
+for(const item of retired){const g=merged.get(gameKey(item.title));if(g&&!isMaddox(g.url)&&item.id!==g.id)idMap[item.id]=g.id}
+for(const [k,g] of merged){
+ if(isMaddox(g.url)){merged.delete(k);maddoxRemoved++;continue}
+ for(const field of ['image','imageFallback','original','thumb'])if(isMaddox(g[field]))delete g[field];
+}
 const records=[...merged.values()];for(const g of records){if(curated.has(gameKey(g.title))||g.collection==='second'||g.client||g.local)g.curated=true;}
 for(const g of records){g.rank=priority.get(gameKey(g.title))??(100+(!g.image?200:0)+(g.curated?0:300)+(g.type==='HTML5'?0:100));if(g.collection==='duck')g.rank=650+Math.max(0,400-Math.min(400,g.duckVotes||0));g.shuffle=hash(g.id);delete g.original}
 records.sort((a,b)=>a.rank-b.rank||a.shuffle-b.shuffle);
 for(const k of Object.keys(idMap)){let target=idMap[k],n=0;while(idMap[target]&&n++<20)target=idMap[target];idMap[k]=target}
 await fs.writeFile('public/catalog.json',JSON.stringify(records));await fs.writeFile('public/game-aliases.json',JSON.stringify(idMap));
-const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,latest:latest.report,latestNew,latestMatched,browCandidates:brow.length,browNew,browMatched,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);
+const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,latest:latest.report,latestNew,latestMatched,browCandidates:brow.length,browNew,browMatched,maddoxRemoved:maddoxRemoved+retired.length,gn:gn.report,gnNew,gnMatched,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);

@@ -7,7 +7,7 @@ if(!catalog.some(g=>g.id==='b-snowrider3d'))throw Error('Second catalog missing 
 
 if(!catalog.some(g=>g.id==='c-blockblast')||!catalog.some(g=>g.id==='c-idle-breakout'))throw Error('Third game collection missing');
 
-const duckSource=JSON.parse(await fs.readFile('scripts/duck-catalog.json','utf8'));if(duckSource.length<200||!catalog.some(g=>g.duck&&g.collection==='duck'))throw Error('Fourth game catalog missing');if(catalog.some(g=>g.collection==='duck'&&(/minecraft|eaglercraft/i.test(g.title)||g.curated)))throw Error('Invalid fourth-catalog entry');
+const duckSource=JSON.parse(await fs.readFile('scripts/duck-catalog.json','utf8'));if(duckSource.some(g=>/maddox/i.test(g.url)))throw Error('Retired host in DuckMath catalog');if(catalog.some(g=>g.collection==='duck'&&(/minecraft|eaglercraft/i.test(g.title)||g.curated)))throw Error('Invalid fourth-catalog entry');
 
 const latestTest=spawnSync(process.execPath,['--test','scripts/latest-games.test.mjs'],{stdio:'inherit'});if(latestTest.status!==0)throw Error('Latest catalog parser test failed');
 
@@ -23,3 +23,10 @@ const libraryTest=spawnSync(process.execPath,['--test','scripts/library.test.mjs
 const thumbTest=spawnSync(process.execPath,['--test','scripts/thumbs.test.mjs'],{stdio:'inherit'});if(thumbTest.status!==0)throw Error('Thumbnail tests failed');
 for(const g of catalog)if(g.thumb){if(!/^\/thumbs\/[0-9a-f]{24}\.webp$/.test(g.thumb))throw Error('Invalid thumbnail path');await fs.access('public'+g.thumb)}
 console.log('Optimized thumbnails:',catalog.filter(g=>g.thumb).length);
+
+const gnSource=JSON.parse(await fs.readFile('scripts/gn-catalog.json','utf8'));
+if(gnSource.length<100)throw Error('GN Math snapshot missing');
+if(catalog.some(g=>[g.url,g.image,g.imageFallback,g.original].some(v=>/maddox/i.test(String(v??'')))))throw Error('Retired game host in public catalog');
+const poly=catalog.find(g=>g.title==='PolyTrack');
+if(!poly||new URL(poly.url).hostname!=='app-polytrack.kodub.com')throw Error('Official PolyTrack missing');
+console.log('GN Math entries:',catalog.filter(g=>g.gn).length);

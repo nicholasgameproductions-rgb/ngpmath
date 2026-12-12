@@ -7,7 +7,7 @@ const cache=path.resolve('.thumb-cache'),dest=path.resolve('public/thumbs');
 const hosts=new Set(['raw.githubusercontent.com','cdn.jsdelivr.net','nettleweb.com','www.nettleweb.com','gamesunborked.github.io','gibbat2.github.io','browlu27.github.io','githubgames.gitlab.io','ubgwtf.gitlab.io','sandboxels.r74n.com','img.poki.com']);
 const digest=b=>createHash('sha256').update(b).digest('hex');
 export function permitted(s){try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&hosts.has(u.hostname)?u.href:null}catch{return null}}
-export function prioritize(rows){return [...rows].sort((a,b)=>Number(!!(b.client||b.curated))-Number(!!(a.client||a.curated))||Number(!!(b.latest||b.brow))-Number(!!(a.latest||a.brow))||(a.rank??9999)-(b.rank??9999))}
+export function prioritize(rows){return [...rows].sort((a,b)=>Number(!!(b.client||b.curated))-Number(!!(a.client||a.curated))||Number(!!(b.latest||b.brow||b.gn))-Number(!!(a.latest||a.brow||a.gn))||(a.rank??9999)-(b.rank??9999))}
 export async function compress(buffer){
  const input=sharp(buffer,{limitInputPixels:20_000_000,failOn:'error',animated:false});
  const meta=await input.metadata();
