@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "import-games": "node scripts/import-games.mjs",
+    "import-games": "node scripts/import-games.mjs && npm run optimize-thumbnails",
     "check": "node scripts/check.mjs",
     "deploy": "npm run check && wrangler deploy",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "optimize-thumbnails": "node scripts/optimize-thumbs.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.0.0",
+    "sharp": "^0.34.5"
   }
 }

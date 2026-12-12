@@ -13,3 +13,6 @@ import-report.json
 .game-source-second/
 public/games/
 public/game-aliases.json
+
+.thumb-cache/
+public/thumbs/

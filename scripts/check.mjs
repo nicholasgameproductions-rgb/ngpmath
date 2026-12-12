@@ -19,3 +19,7 @@ if(!page.includes('id="random"')||!page.includes('data-collection="latest"'))thr
 const brow=JSON.parse(await fs.readFile('scripts/brow-catalog.json','utf8'));if(!brow.length||!catalog.some(g=>g.brow))throw Error('Classic arcade catalog missing');if(brow.some(g=>!g.path||/minecraft|eaglercraft|emulation\//i.test(g.path)))throw Error('Invalid classic arcade entry');
 
 const libraryTest=spawnSync(process.execPath,['--test','scripts/library.test.mjs'],{stdio:'inherit'});if(libraryTest.status!==0)throw Error('Library tests failed');
+
+const thumbTest=spawnSync(process.execPath,['--test','scripts/thumbs.test.mjs'],{stdio:'inherit'});if(thumbTest.status!==0)throw Error('Thumbnail tests failed');
+for(const g of catalog)if(g.thumb){if(!/^\/thumbs\/[0-9a-f]{24}\.webp$/.test(g.thumb))throw Error('Invalid thumbnail path');await fs.access('public'+g.thumb)}
+console.log('Optimized thumbnails:',catalog.filter(g=>g.thumb).length);
