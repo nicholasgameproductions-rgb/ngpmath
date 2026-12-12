@@ -83,9 +83,17 @@ const health=await Promise.all(samples.map(async g=>{
  try{const r=await fetch(g.url,{redirect:'follow',signal:AbortSignal.timeout(6500),headers:{'User-Agent':'Mozilla/5.0 NGP-Math-Link-Check'}});const status=r.status;await r.body?.cancel();return {id:g.id,status}}catch(e){return {id:g.id,status:null}}
 }));
 for(const h of health){const g=samples.find(x=>x.id===h.id);if(g)g.httpStatus=h.status}
+const {latestGames}=await import('./latest-games.mjs');
+const latest=await latestGames();let latestNew=0,latestMatched=0;
+for(const g of latest.games){
+ const k=gameKey(g.title);if(!k||/minecraft|eaglercraft/i.test(g.title))continue;
+ const prev=merged.get(k);
+ if(prev){duplicates++;latestMatched++;prev.latest=true;idMap[g.id]=prev.id;if(g.image&&!prev.image)prev.image=g.image;else if(g.image&&!prev.imageFallback)prev.imageFallback=g.image;continue}
+ merged.set(k,g);latestNew++;
+}
 const records=[...merged.values()];for(const g of records){if(curated.has(gameKey(g.title))||g.collection==='second'||g.client||g.local)g.curated=true;}
 for(const g of records){g.rank=priority.get(gameKey(g.title))??(100+(!g.image?200:0)+(g.curated?0:300)+(g.type==='HTML5'?0:100));if(g.collection==='duck')g.rank=650+Math.max(0,400-Math.min(400,g.duckVotes||0));g.shuffle=hash(g.id);delete g.original}
 records.sort((a,b)=>a.rank-b.rank||a.shuffle-b.shuffle);
 for(const k of Object.keys(idMap)){let target=idMap[k],n=0;while(idMap[target]&&n++<20)target=idMap[target];idMap[k]=target}
 await fs.writeFile('public/catalog.json',JSON.stringify(records));await fs.writeFile('public/game-aliases.json',JSON.stringify(idMap));
-const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);
+const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,latest:latest.report,latestNew,latestMatched,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);

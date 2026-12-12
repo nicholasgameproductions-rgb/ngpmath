@@ -15,3 +15,5 @@ const test=spawnSync(process.execPath,['--test','scripts/storm.test.mjs'],{stdio
 if(!catalog.some(g=>g.id==='c-blockblast')||!catalog.some(g=>g.id==='c-idle-breakout'))throw Error('Third game collection missing');
 
 const duckSource=JSON.parse(await fs.readFile('scripts/duck-catalog.json','utf8'));if(duckSource.length<200||!catalog.some(g=>g.duck&&g.collection==='duck'))throw Error('Fourth game catalog missing');if(catalog.some(g=>g.collection==='duck'&&(/minecraft|eaglercraft/i.test(g.title)||g.curated)))throw Error('Invalid fourth-catalog entry');
+
+const latestTest=spawnSync(process.execPath,['--test','scripts/latest-games.test.mjs'],{stdio:'inherit'});if(latestTest.status!==0)throw Error('Latest catalog parser test failed');
