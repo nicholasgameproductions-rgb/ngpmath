@@ -1,4 +1,10 @@
 export const norm=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+// Editorial selections, not a claim that these games are newly released.
+const modernGroups=[["Snow Rider 3D"],["Polytrack","Poly Track"],["Slope"],["Block Blast","BlockBlast"],["Drive Mad"],["Retro Bowl"],["Monkey Mart"],["Geometry Dash"],["Ragdoll Archers"],["1v1.lol"],["OvO"],["Subway Surfers","Subway Surfers Barcelona"],["Basketball Stars"],["Drift Hunters"],["Smash Karts"],["CrazyCattle3D","Crazy Cattle 3D"],["Cheese Chompers 3D"],["Basket Random","Basketball Random"],["Soccer Random"],["Boxing Random"],["Volley Random"],["Getaway Shootout"],["Rooftop Snipers","Rooftop Sniper"],["Retro Bowl College"],["Super Liquid Soccer"],["Dreadhead Parkour"],["Stickman Hook"],["Ragdoll Hit"],["Race Survival Arena King"],["Deadly Descent"],["Obby But Youre On A Bike"],["Funny Shooter 2"],["Drift Boss"],["Eggy Car"],["Crossy Road","Crossy Roads"],["Tunnel Rush"],["Moto X3M"],["Moto X3M 2"],["Moto X3M Winter"],["Moto X3M Pool Party"],["Moto X3M Spooky Land"],["Vex 6"],["Vex 7"],["Vex 8"],["Geometry Dash SubZero"],["Geometry Dash World"],["Geometry Dash Meltdown"],["X Trench Run"],["A Small World Cup"],["Ages of Conflict"],["Sandboxels","Sand Boxels"],["Baldi's Basics"],["Granny"],["Five Nights at Freddy's","FNAF","FNAF 1"],["Five Nights at Freddy's 2","FNAF 2"],["Five Nights at Freddy's 3","FNAF 3"],["Five Nights at Freddy's 4","FNAF 4"],["Backrooms"],["Friday Night Funkin"],["Ultrakill"],["Buckshot Roulette"],["99 Nights in the Forest"],["Grow a Garden"],["Steal a Brainrot"],["Among Us"],["BitLife"],["Idle Breakout"],["Capybara Clicker"],["Idle Ants"],["Cookie Clicker"],["Burrito Bison"],["Gun Spin"],["Run 3"],["Happy Wheels"],["Jetpack Joyride"],["Draw the Hill"],["Hide & Smash","Hide and Smash"],["Paper.io 2"],["Hole.io"],["Temple Run 2"],["Tomb of the Mask"],["Solar Smash"],["Crazy Cars"],["Basketball Legends"],["Madalin Stunt Cars 2"],["Madalin Stunt Cars 3"],["Incredibox"],["Getting Over It"],["Gladihoppers"],["Doge Miner"],["Bloons Tower Defense 5","Bloons TD 5"],["Plants vs. Zombies"],["Super Smash Flash 2"],["Undertale Yellow"],["Deltarune"],["Undertale"],["10 Minutes Till Dawn"],["A Dance of Fire and Ice"]];
+const titleKey=s=>norm(s).replace(/ /g,"");
+const modernOrder=new Map(modernGroups.flatMap((group,i)=>group.map(title=>[titleKey(title),i])));
+export const modernRank=g=>g.client? (g.id==="ngp-wasm"?-2:-1) : (g.type==="DOS"?Infinity:modernOrder.get(titleKey(g.title))??Infinity);
+export const isModern=g=>Number.isFinite(modernRank(g));
 export function migrateIds(ids,map){return [...new Set(ids.map(id=>{const seen=new Set();while(typeof map[id]==="string"&&!seen.has(id)){seen.add(id);id=map[id]}return id}))]}
 export function selectGames(games,{view="home",collection="",type="all",query="",sort="recommended",favorites=[],recent=[]}={}){
  const q=norm(query),fav=new Set(favorites),history=new Map(recent.map((id,i)=>[id,i]));
@@ -6,13 +12,15 @@ export function selectGames(games,{view="home",collection="",type="all",query=""
  if(view==="saved"&&!fav.has(g.id)||view==="recent"&&!history.has(g.id))return false;
  if(q)return q.split(" ").every(t=>norm(g.title+" "+(g.tags||"")+" "+g.type).includes(t));
  if(type!=="all"&&g.type!==type)return false;
- if(collection&&!g[collection])return false;
- if(view==="home"&&type==="all"&&!collection&&!g.curated&&!g.client&&!g.local)return false;
+ if(collection==="modern"&&!isModern(g))return false;
+ if(collection&&collection!=="modern"&&!g[collection])return false;
+ if(view==="home"&&type==="all"&&!collection&&!isModern(g))return false;
  return true});
  const rank=g=>Number.isFinite(g.rank)?g.rank:9999;
+ const recommended=(a,b)=>{const x=modernRank(a),y=modernRank(b);return x===y?rank(a)-rank(b)||(a.shuffle??0)-(b.shuffle??0):x<y?-1:1};
  const cmp=(a,b)=>a.title.localeCompare(b.title,undefined,{numeric:true,sensitivity:"base"});
  const played=(a,b)=>(history.get(a.id)??Infinity)-(history.get(b.id)??Infinity)||rank(a)-rank(b);
- rows.sort(sort==="az"?cmp:sort==="za"?(a,b)=>cmp(b,a):sort==="played"||view==="recent"?played:(a,b)=>rank(a)-rank(b)||(a.shuffle??0)-(b.shuffle??0)||cmp(a,b));
+ rows.sort(sort==="az"?cmp:sort==="za"?(a,b)=>cmp(b,a):sort==="played"||view==="recent"?played:(a,b)=>recommended(a,b)||cmp(a,b));
  return rows;
 }
-export function recommendations(games,current,n=6){const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}
+export function recommendations(games,current,n=6){const modern=games.filter(g=>isModern(g)&&g.id!==current.id);if(isModern(current)&&modern.length>=n)games=modern;const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}
