@@ -106,9 +106,9 @@ for(const item of brow){
  if(prev){duplicates++;browMatched++;prev.brow=true;idMap[item.id]=prev.id;if(image&&!prev.image)prev.image=image;else if(image&&!prev.imageFallback)prev.imageFallback=image;continue}
  merged.set(k,{id:item.id,title:item.title,type:item.type,url,image,collection:'brow',brow:true,externalUnverified:true,popular:item.popular});browNew++;
 }
-// Use the original developer's current public PolyTrack build, never the retired host.
+// Preserve PolyTrack's listing ID but do not launch the restricted game.
 const polyKey=gameKey('PolyTrack'),polyPrev=merged.get(polyKey);
-const poly={id:polyPrev?.id||'polytrack-official',title:'PolyTrack',type:'HTML5',url:'https://kodub.itch.io/polytrack',launch:'external',reason:'Play on the official developer page',image:polyPrev?.image,imageFallback:polyPrev?.imageFallback,curated:true,collection:'official'};
+const poly={id:polyPrev?.id||'polytrack-official',title:'PolyTrack',type:'HTML5',url:'https://kodub.itch.io/polytrack',launch:'external',reason:'Not available for embedded play',image:polyPrev?.image,imageFallback:polyPrev?.imageFallback,curated:true,collection:'official'};
 merged.set(polyKey,poly);
 const gn=await gnGames();let gnNew=0,gnMatched=0;
 for(const g of gn.games){
@@ -123,6 +123,7 @@ for(const [k,g] of merged){
  if(isMaddox(g.url)){merged.delete(k);maddoxRemoved++;continue}
  for(const field of ['image','imageFallback','original','thumb'])if(isMaddox(g[field]))delete g[field];
 }
+merged.set(gameKey('NGP Track'),{id:'ngp-track',title:'NGP Track',type:'HTML5',url:'/track/index.html',image:'/track/cover.svg',local:true,curated:true,collection:'ngp',tags:'racing driving time trial'});
 const records=[...merged.values()];for(const g of records){if(curated.has(gameKey(g.title))||g.collection==='second'||g.client||g.local)g.curated=true;}
 for(const g of records){g.rank=priority.get(gameKey(g.title))??(100+(!g.image?200:0)+(g.curated?0:300)+(g.type==='HTML5'?0:100));if(g.collection==='duck')g.rank=650+Math.max(0,400-Math.min(400,g.duckVotes||0));g.shuffle=hash(g.id);delete g.original}
 records.sort((a,b)=>a.rank-b.rank||a.shuffle-b.shuffle);

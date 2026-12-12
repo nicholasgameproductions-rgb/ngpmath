@@ -33,3 +33,6 @@ console.log('GN Math entries:',catalog.filter(g=>g.gn).length);
 
 const auditTest=spawnSync(process.execPath,['--test','scripts/audit-games.test.mjs'],{stdio:'inherit'});if(auditTest.status!==0)throw Error('Launch audit tests failed');
 if(catalog.some(g=>!['embed','external','unknown','unavailable'].includes(g.launch)))throw Error('Missing launch status');
+
+if(!catalog.some(g=>g.id==='ngp-track'&&g.local&&g.url==='/track/index.html'))throw Error('NGP Track missing');
+await fs.access('public/track/index.html');const trackCheck=spawnSync(process.execPath,['--check','public/track/track.js'],{stdio:'inherit'});if(trackCheck.status!==0)throw Error('Racing game syntax error');
