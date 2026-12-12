@@ -108,7 +108,7 @@ for(const item of brow){
 }
 // Use the original developer's current public PolyTrack build, never the retired host.
 const polyKey=gameKey('PolyTrack'),polyPrev=merged.get(polyKey);
-const poly={id:polyPrev?.id||'polytrack-official',title:'PolyTrack',type:'HTML5',url:'https://app-polytrack.kodub.com/0.6.3/',image:polyPrev?.image,imageFallback:polyPrev?.imageFallback,curated:true,collection:'official'};
+const poly={id:polyPrev?.id||'polytrack-official',title:'PolyTrack',type:'HTML5',url:'https://kodub.itch.io/polytrack',launch:'external',reason:'Play on the official developer page',image:polyPrev?.image,imageFallback:polyPrev?.imageFallback,curated:true,collection:'official'};
 merged.set(polyKey,poly);
 const gn=await gnGames();let gnNew=0,gnMatched=0;
 for(const g of gn.games){
@@ -126,6 +126,7 @@ for(const [k,g] of merged){
 const records=[...merged.values()];for(const g of records){if(curated.has(gameKey(g.title))||g.collection==='second'||g.client||g.local)g.curated=true;}
 for(const g of records){g.rank=priority.get(gameKey(g.title))??(100+(!g.image?200:0)+(g.curated?0:300)+(g.type==='HTML5'?0:100));if(g.collection==='duck')g.rank=650+Math.max(0,400-Math.min(400,g.duckVotes||0));g.shuffle=hash(g.id);delete g.original}
 records.sort((a,b)=>a.rank-b.rank||a.shuffle-b.shuffle);
+const {auditGames}=await import('./audit-games.mjs');const launchAudit=await auditGames(records);
 for(const k of Object.keys(idMap)){let target=idMap[k],n=0;while(idMap[target]&&n++<20)target=idMap[target];idMap[k]=target}
 await fs.writeFile('public/catalog.json',JSON.stringify(records));await fs.writeFile('public/game-aliases.json',JSON.stringify(idMap));
-const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,latest:latest.report,latestNew,latestMatched,browCandidates:brow.length,browNew,browMatched,maddoxRemoved:maddoxRemoved+retired.length,gn:gn.report,gnNew,gnMatched,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);
+const report=JSON.parse(await fs.readFile('import-report.json','utf8'));Object.assign(report,{secondCandidates:added,duplicatesRemoved:duplicates,archiveOnlyOmitted:archiveOnly,published:records.length,secondLocal:localSlugs.size,thirdCandidates:third.length,duckCandidates:duck.length,duckNew,duckMatched,duckSkipped,duckHealth:health,latest:latest.report,latestNew,latestMatched,browCandidates:brow.length,browNew,browMatched,maddoxRemoved:maddoxRemoved+retired.length,gn:gn.report,gnNew,gnMatched,launchAudit,curated:records.filter(g=>g.curated).length});await fs.writeFile('import-report.json',JSON.stringify(report,null,2));console.log('Merged catalog:',report);

@@ -11,6 +11,7 @@ export function selectGames(games,{view="home",collection="",type="all",query=""
  const q=norm(query),fav=new Set(favorites),history=new Map(recent.map((id,i)=>[id,i]));
  const rows=games.filter(g=>{
  if(view==="saved"&&!fav.has(g.id)||view==="recent"&&!history.has(g.id))return false;
+ if(g.launch==="unavailable"&&view!=="saved"&&view!=="recent")return false;
  if(q)return q.split(" ").every(t=>norm(g.title+" "+(g.tags||"")+" "+g.type).includes(t));
  if(type!=="all"&&g.type!==type)return false;
  if(collection==="modern"&&!isModern(g))return false;
@@ -24,4 +25,4 @@ export function selectGames(games,{view="home",collection="",type="all",query=""
  rows.sort(sort==="az"?cmp:sort==="za"?(a,b)=>cmp(b,a):sort==="played"||view==="recent"?played:(a,b)=>recommended(a,b)||cmp(a,b));
  return rows;
 }
-export function recommendations(games,current,n=6){const modern=games.filter(g=>isModern(g)&&g.id!==current.id);if(isModern(current)&&modern.length>=n)games=modern;const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}
+export function recommendations(games,current,n=6){games=games.filter(g=>g.launch!=="unavailable");const modern=games.filter(g=>isModern(g)&&g.id!==current.id);if(isModern(current)&&modern.length>=n)games=modern;const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}

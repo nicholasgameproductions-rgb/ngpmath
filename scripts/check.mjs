@@ -28,5 +28,8 @@ const gnSource=JSON.parse(await fs.readFile('scripts/gn-catalog.json','utf8'));
 if(gnSource.length<100)throw Error('GN Math snapshot missing');
 if(catalog.some(g=>[g.url,g.image,g.imageFallback,g.original].some(v=>/maddox/i.test(String(v??'')))))throw Error('Retired game host in public catalog');
 const poly=catalog.find(g=>g.title==='PolyTrack');
-if(!poly||new URL(poly.url).hostname!=='app-polytrack.kodub.com')throw Error('Official PolyTrack missing');
+if(!poly||poly.url!=='https://kodub.itch.io/polytrack'||poly.launch!=='external')throw Error('Official PolyTrack missing');
 console.log('GN Math entries:',catalog.filter(g=>g.gn).length);
+
+const auditTest=spawnSync(process.execPath,['--test','scripts/audit-games.test.mjs'],{stdio:'inherit'});if(auditTest.status!==0)throw Error('Launch audit tests failed');
+if(catalog.some(g=>!['embed','external','unknown','unavailable'].includes(g.launch)))throw Error('Missing launch status');
