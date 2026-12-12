@@ -27,10 +27,48 @@ function open(g,push=true){if(!current)previousScroll=scrollY;current=g;if(playa
 function route(){const id=new URLSearchParams(location.search).get("game");const canonical=migrateIds(id?[id]:[],aliases)[0],g=games.find(x=>x.id===canonical);if(g){if(id!==canonical)history.replaceState(null,"","/?game="+encodeURIComponent(canonical));open(g,false)}else home(false)}
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>navigate(b.dataset.view));document.querySelectorAll("[data-collection]").forEach(b=>b.onclick=()=>navigate("all",b.dataset.collection));document.querySelectorAll("[data-type]").forEach(b=>b.onclick=()=>{if(b.closest(".sidebar"))navigate("all","",b.dataset.type);else{type=b.dataset.type;limit=72;render()}});$("brand").onclick=e=>{e.preventDefault();navigate("home")};$("menu").onclick=()=>{const yes=$("sidebar").classList.toggle("open");$("mobile-shade").hidden=!yes;$("menu").setAttribute("aria-expanded",String(yes))};$("mobile-shade").onclick=closeMenu;
 $("search-form").onsubmit=e=>{e.preventDefault();if(!current&&$("search").value.trim()&&visible.length===1&&playable(visible[0]))open(visible[0])};$("search").oninput=()=>{limit=72;if(current)home();else render()};$("clear-search").onclick=()=>{$("search").value="";limit=72;render();$("search").focus()};$("sort").onchange=()=>{limit=72;render()};$("more").onclick=()=>{limit+=72;render()};$("random").onclick=()=>{const pool=visible.filter(g=>playable(g)&&g.id!==current?.id);if(pool.length)open(pool[Math.floor(Math.random()*pool.length)])};$("back").onclick=()=>home(true,true);$("save").onclick=()=>{if(current)toggleFavorite(current)};$("reload").onclick=load;$("game-help").onclick=()=>{$("help-panel").hidden=!$("help-panel").hidden};$("share").onclick=async()=>{if(!current)return;try{await navigator.clipboard.writeText(location.origin+"/?game="+encodeURIComponent(current.id));toast("Game link copied")}catch{toast("Could not copy link")}};$("focus").onclick=()=>{const on=document.body.classList.toggle("theater");$("focus").setAttribute("aria-pressed",String(on))};$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $("stage").requestFullscreen()}catch{toast("Fullscreen unavailable")}};addEventListener("popstate",route);document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();if((e.key==="/"||((e.ctrlKey||e.metaKey)&&e.key==="k"))&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();if(current)home(true,true);$("search").focus()}});
+function sharedTheme(){
+ if(location.hostname!=="nicholasgp.lol"&&!location.hostname.endsWith(".nicholasgp.lol"))return "";
+ return document.cookie.match(/(?:^|;\s*)ngp_appearance=(light|dark)(?:;|$)/)?.[1]||"";
+}
+function shareTheme(mode){
+ if(location.protocol==="https:"&&(location.hostname==="nicholasgp.lol"||location.hostname.endsWith(".nicholasgp.lol")))
+ document.cookie="ngp_appearance="+mode+"; Domain=nicholasgp.lol; Path=/; Max-Age=31536000; Secure; SameSite=Lax";
+}
+function followTheme(){
+ const mode=sharedTheme();
+ if(!mode)return;
+ if(mode==="light"&&prefs.theme!=="light"){prefs.lastDark=prefs.theme;prefs.theme="light"}
+ else if(mode==="dark"&&prefs.theme==="light")prefs.theme=prefs.lastDark||"graphite";
+}
 function applyPrefs(){if(!["graphite","rose","midnight","light"].includes(prefs.theme))prefs.theme="graphite";if(!["small","normal","large"].includes(prefs.size))prefs.size="normal";if(!["snow","rain","off"].includes(prefs.weather))prefs.weather="off";document.body.dataset.theme=prefs.theme;document.body.dataset.size=prefs.size;document.body.classList.toggle("reduced",!!prefs.reduced);$("theme").value=prefs.theme;$("tile-size").value=prefs.size;$("weather-mode").value=prefs.weather;$("reduced-motion").checked=!!prefs.reduced;put("ngp.preferences",prefs);weatherSync()}
-$("settings").onclick=()=>{$("preferences").showModal()};$("close-settings").onclick=()=>{$("preferences").close()};$("theme").onchange=()=>{prefs.theme=$("theme").value;applyPrefs()};$("tile-size").onchange=()=>{prefs.size=$("tile-size").value;applyPrefs()};$("weather-mode").onchange=()=>{prefs.weather=$("weather-mode").value;applyPrefs()};$("reduced-motion").onchange=()=>{prefs.reduced=$("reduced-motion").checked;applyPrefs()};$("density").onclick=()=>{prefs.size=({small:"normal",normal:"large",large:"small"})[prefs.size];applyPrefs()};$("weather").onclick=()=>{prefs.weather=prefs.weather==="off"?"snow":prefs.weather==="snow"?"rain":"off";applyPrefs();toast("Weather: "+prefs.weather)};
+function exportLibrary(){
+ const blob=new Blob([JSON.stringify({format:"ngp-math-library-v1",favorites:[...favorites],recent},null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="ngp-math-library.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$("library-export").onclick=exportLibrary;
+$("library-import").onclick=()=>$("library-file").click();
+$("library-file").onchange=async e=>{
+ const file=e.target.files?.[0];e.target.value="";
+ if(!file)return;
+ try{
+  if(file.size>200000)throw Error("Backup too large");
+  const data=JSON.parse(await file.text());
+  if(data.format!=="ngp-math-library-v1")throw Error("Not an NGP Math library backup");
+  const valid=rows=>Array.isArray(rows)&&rows.length<=5000&&rows.every(id=>typeof id==="string"&&id.length<=150);
+  if(!valid(data.favorites)||!valid(data.recent))throw Error("Invalid library backup");
+  // Merge instead of nuking the games someone already saved.
+  favorites=new Set(migrateIds([...favorites,...data.favorites],aliases));
+  recent=migrateIds([...recent,...data.recent],aliases).slice(0,100);
+  put("ngp.saved",[...favorites]);put("ngp.recent",recent);render();
+  if(current)syncFavorite(current,$("save"));
+  toast("Library merged");
+ }catch(err){toast(err.message)}
+};
+$("settings").onclick=()=>{$("preferences").showModal()};$("close-settings").onclick=()=>{$("preferences").close()};$("theme").onchange=()=>{prefs.theme=$("theme").value;if(prefs.theme!=="light")prefs.lastDark=prefs.theme;shareTheme(prefs.theme==="light"?"light":"dark");applyPrefs()};$("tile-size").onchange=()=>{prefs.size=$("tile-size").value;applyPrefs()};$("weather-mode").onchange=()=>{prefs.weather=$("weather-mode").value;applyPrefs()};$("reduced-motion").onchange=()=>{prefs.reduced=$("reduced-motion").checked;applyPrefs()};$("density").onclick=()=>{prefs.size=({small:"normal",normal:"large",large:"small"})[prefs.size];applyPrefs()};$("weather").onclick=()=>{prefs.weather=prefs.weather==="off"?"snow":prefs.weather==="snow"?"rain":"off";applyPrefs();toast("Weather: "+prefs.weather)};
 const canvas=$("snow"),ctx=canvas.getContext("2d");let w=1,h=1,particles=[],raf=0,last=0,wind=0,target=0,scrollBefore=scrollY;function resize(){w=innerWidth;h=innerHeight;const d=Math.min(devicePixelRatio||1,1.5);canvas.width=w*d;canvas.height=h*d;ctx?.setTransform(d,0,0,d,0,0);particles=Array.from({length:Math.max(45,Math.min(155,Math.round(w*h/10000)))},()=>({x:Math.random()*w,y:Math.random()*h,z:.3+Math.random()*.7,phase:Math.random()*6.28}))}
 function weatherSync(){const on=prefs.weather!=="off"&&!prefs.reduced&&!current&&!document.hidden&&!!ctx;canvas.hidden=!on;$("weather").setAttribute("aria-pressed",String(on));$("weather").title="Weather: "+prefs.weather;if(!on){cancelAnimationFrame(raf);raf=0;last=0;ctx?.clearRect(0,0,w,h)}else if(!raf){last=0;raf=requestAnimationFrame(tick)}}
 function tick(now){raf=0;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;ctx.clearRect(0,0,w,h);target*=.94;wind+=(target-wind)*.08;const rain=prefs.weather==="rain";ctx.lineCap="round";for(const p of particles){const vy=(rain?180:18)*p.z+(rain?130:8),vx=(rain?-35:Math.sin(now/1800+p.phase)*8)+wind*p.z;p.x=(p.x+vx*dt+w)%w;p.y+=vy*dt;if(p.y>h+20){p.y=-20;p.x=Math.random()*w}if(rain){ctx.beginPath();ctx.strokeStyle="rgba(180,208,235,"+(.12+p.z*.25)+")";ctx.lineWidth=.5+p.z*.7;ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-vx/vy*12*p.z,p.y-12*p.z);ctx.stroke()}else{ctx.beginPath();ctx.fillStyle="rgba(255,241,249,"+(.14+p.z*.38)+")";ctx.arc(p.x,p.y,.6+1.3*p.z,0,Math.PI*2);ctx.fill()}}raf=requestAnimationFrame(tick)}
-resize();addEventListener("resize",resize);addEventListener("pointermove",e=>{target=Math.max(-35,Math.min(35,e.movementX*1.5))},{passive:true});addEventListener("scroll",()=>{const delta=scrollY-scrollBefore;scrollBefore=scrollY;for(const p of particles)p.y=((p.y-delta*.04)%h+h)%h},{passive:true});document.addEventListener("visibilitychange",weatherSync);applyPrefs();
+resize();addEventListener("resize",resize);addEventListener("pointermove",e=>{target=Math.max(-35,Math.min(35,e.movementX*1.5))},{passive:true});addEventListener("scroll",()=>{const delta=scrollY-scrollBefore;scrollBefore=scrollY;for(const p of particles)p.y=((p.y-delta*.04)%h+h)%h},{passive:true});document.addEventListener("visibilitychange",()=>{if(!document.hidden){followTheme();applyPrefs()}else weatherSync()});followTheme();applyPrefs();
 Promise.all([fetch("/catalog.json").then(r=>{if(!r.ok)throw Error("Catalog unavailable");return r.json()}),fetch("/game-aliases.json").then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([rows,map])=>{if(!Array.isArray(rows))throw Error("Invalid catalog");games=rows.filter(g=>g.id&&g.title&&g.url&&!/maddox/i.test(g.url));aliases=map||{};favorites=new Set(migrateIds([...favorites],aliases));recent=migrateIds(recent,aliases);put("ngp.saved",[...favorites]);put("ngp.recent",recent);route()}).catch(()=>{$("count").textContent="Library unavailable";$("list").replaceChildren();const retry=document.createElement("button");retry.className="quiet";retry.textContent="Could not load games. Retry";retry.onclick=()=>location.reload();$("list").append(retry)});
