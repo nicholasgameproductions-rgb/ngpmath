@@ -1,13 +1,19 @@
-# Snow Rider — editable Unity project integration
+# Snow Rider — Unity scene integration
 
-This component is source code for use in an authorized editable Unity project, not a modification of the currently embedded compiled game. The remote WebGL build is unchanged.
+An optional source component for an authorized, editable Unity project. It changes the actual scene lighting, fog, reflection intensity, skybox and world-space rain particles, rather than applying a webpage filter.
 
-1. Add SnowRiderNightController.cs to Assets/Scripts and attach it to a scene object.
-2. Assign the actual gameplay camera, main directional light, original **background music AudioSource** (not the effects source), a licensed replacement AudioClip, a transparent particle material, and a dark skybox material.
-3. Configure the material for stretched transparent particles. If the game's materials do not respond to directional/ambient lighting or fog, adjust those materials in the Unity editor. The script cannot replace unknown custom shaders.
-4. Bind toggles to SetNight, SetRain and SetCustomMusic; bind volume to SetMusicVolume. Trigger music from a real user gesture in WebGL if autoplay is blocked.
-5. Test in the original editor: menu, gameplay, death/restart, score persistence, audio and mobile rendering. Rebuild WebGL and use a licensed deployment. Keep a backup of the original project and build.
+**Status:** integration code only. The original Unity project and editor are not available here. The embedded production WebGL game is unchanged.
 
-The component changes the actual scene lighting, fog, reflection intensity, skybox and world-space particles, not the page CSS. It only mutes the assigned original music source when the replacement plays; effects use their existing sources. No physics, collision, score, or save code is changed.
+## Integration
 
-This is uncompiled integration code because the original Unity project and editor are not available here. It must not be described as a deployed Snow Rider mod until integrated and tested. The existing production site deliberately runs the untouched game with its native music, without any visual overlay.
+1. Add `SnowRiderNightController.cs` to Assets/Scripts and attach it to a scene object.
+2. Assign the gameplay camera, main directional light, original background-music AudioSource, licensed replacement AudioClip, transparent particle material and dark skybox material.
+3. Configure the particle material for stretched transparency. Materials using incompatible custom shaders may need separate editor changes.
+4. Bind controls to SetNight, SetRain, SetCustomMusic and SetMusicVolume. WebGL audio may require a user gesture.
+5. Test menu, gameplay, restart, score persistence, audio and mobile rendering in the original editor before rebuilding WebGL.
+
+The replacement music only mutes the assigned background music source; sound effects retain their existing sources. Physics, collisions, scores and saves are not modified.
+
+Keep an original backup, use licensed assets and obtain permission before deploying a modified game.
+
+[Back to ngpmath](../README.md)
