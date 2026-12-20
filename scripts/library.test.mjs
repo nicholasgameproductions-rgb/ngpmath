@@ -9,3 +9,11 @@ test('aliases and related games',()=>{assert.deepEqual(migrateIds(['old','a','ot
 test('modern home excludes archive filler even when marked curated',()=>{const older={id:'old',title:'Solitaire',type:'HTML5',curated:true,rank:0};const dos={id:'dos',title:'Slope',type:'DOS',curated:true,rank:0};const rows=[older,dos,...games];assert.ok(!selectGames(rows).some(g=>g.id==='old'||g.id==='dos'));assert.equal(selectGames(rows,{view:'all'}).length,7);assert.equal(selectGames(rows,{query:'solitaire'})[0].id,'old');assert.ok(selectGames(rows,{view:'saved',favorites:['old']}).some(g=>g.id==='old'));assert.ok(selectGames(rows,{view:'all',collection:'modern'}).every(g=>g.id!=='old'&&g.id!=='dos'));});
 
 test('search respects favorites, platform and collection; random skips unavailable games',()=>{assert.deepEqual(selectGames(games,{view:'saved',favorites:['a'],query:'geometry'}),[]);assert.deepEqual(selectGames(games,{view:'all',type:'Flash',query:'snow'}),[]);assert.deepEqual(selectGames(games,{view:'all',collection:'brow',query:'snow'}),[]);assert.equal(playable({launch:'external'}),false);assert.equal(playable({launch:'unavailable'}),false);assert.equal(playable(games[0]),true)});
+
+test('search finds engine names and joined titles even with punctuation',()=>{
+ const builds=[{id:'ngp-js',title:'NGP Client JS',client:true},{id:'ngp-wasm',title:'NGP Client WASM',client:true}];
+ assert.equal(selectGames(builds,{query:'javascript'})[0].id,'ngp-js');
+ assert.equal(selectGames(builds,{query:'webassembly'})[0].id,'ngp-wasm');
+ assert.equal(selectGames(games,{query:'snowrider'})[0].id,'a');
+ assert.equal(selectGames(games,{query:'snow rider',view:'saved',favorites:[]}).length,0);
+});

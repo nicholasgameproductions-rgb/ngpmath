@@ -24,8 +24,8 @@ export function selectGames(games, {
     if (view === "recent" && !history.has(g.id)) return false;
     if (!personalView && !playable(g)) return false;
     if (words.length) {
-      const haystack = norm(g.title + " " + (g.tags || "") + " " + g.type);
-      if (!words.every(word => haystack.includes(word))) return false;
+      const haystack = norm(g.title + " " + (g.tags || "") + " " + g.type + (g.id==="ngp-js"?" javascript":"") + (g.id==="ngp-wasm"?" webassembly":""));
+      if (!words.every(word => haystack.includes(word)) && !haystack.replaceAll(" ", "").includes(q.replaceAll(" ", ""))) return false;
     }
     if (type !== "all" && g.type !== type) return false;
     if (collection === "modern" && !isModern(g)) return false;
