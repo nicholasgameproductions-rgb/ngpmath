@@ -8,12 +8,50 @@ export const modernRank=g=>g.client? (g.id==="ngp-wasm"?-2:-1) : (g.type==="DOS"
 export const isModern=g=>Number.isFinite(modernRank(g));
 // Old game IDs can point in circles. Don't get stuck chasing that shit forever.
 export function migrateIds(ids,map){return [...new Set(ids.map(id=>{const seen=new Set();while(typeof map[id]==="string"&&!seen.has(id)){seen.add(id);id=map[id]}return id}))]}
+// The catalog is immutable after loading. Normalize each title only once.
+const labels=new WeakMap();
+function searchText(game){
+ if(!labels.has(game)){
+  const title=norm(game.title);
+  const text=norm([title,game.tags||"",game.type||"",game.id==="ngp-js"?"javascript":game.id==="ngp-wasm"?"webassembly":""].join(" "));
+  labels.set(game,{title,text,compact:title.replaceAll(" ",""),joined:text.replaceAll(" ","")});
+ }
+ return labels.get(game);
+}
+export function exactTitle(game,query){
+ const needle=norm(query).replaceAll(" ","");
+ return !!needle&&searchText(game).compact===needle;
+}
+
+// Offer a correction for a single insertion, deletion, substitution or adjacent swap.
+function nearby(a,b){
+ if(Math.abs(a.length-b.length)>1)return false;
+ if(a.length>b.length)return nearby(b,a);
+ let i=0;
+ while(i<a.length&&a[i]===b[i])i++;
+ if(a.length!==b.length)return a.slice(i)===b.slice(i+1);
+ return a.slice(i+1)===b.slice(i+1)||
+  (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+}
+export function corrections(rows,query){
+ const needle=norm(query).replaceAll(" ","");
+ if(needle.length<4||needle.length>60)return [];
+ const result=[];
+ for(const game of rows){
+  const title=searchText(game).compact;
+  if(nearby(needle,title)&&!result.includes(game.title))result.push(game.title);
+  if(result.length===3)break;
+ }
+ return result;
+}
 export function selectGames(games, {
   view = "home", collection = "", type = "all", query = "",
   sort = "recommended", favorites = [], recent = []
 } = {}) {
   const q = norm(query);
   const words = q ? q.split(" ") : [];
+  const compact=q.replaceAll(" ","");
+  const scores=new Map();
   const saved = new Set(favorites);
   const history = new Map(recent.map((id, i) => [id, i]));
   const personalView = view === "saved" || view === "recent";
@@ -24,8 +62,10 @@ export function selectGames(games, {
     if (view === "recent" && !history.has(g.id)) return false;
     if (!personalView && !playable(g)) return false;
     if (words.length) {
-      const haystack = norm(g.title + " " + (g.tags || "") + " " + g.type + (g.id==="ngp-js"?" javascript":"") + (g.id==="ngp-wasm"?" webassembly":""));
-      if (!words.every(word => haystack.includes(word)) && !haystack.replaceAll(" ", "").includes(q.replaceAll(" ", ""))) return false;
+      const label=searchText(g);
+      if(!label.joined.includes(compact)&&!words.every(word=>label.text.includes(word)))return false;
+      scores.set(g,label.compact===compact?0:label.compact.startsWith(compact)?1:
+        label.compact.includes(compact)?2:words.every(word=>label.title.includes(word))?3:4);
     }
     if (type !== "all" && g.type !== type) return false;
     if (collection === "modern" && !isModern(g)) return false;
@@ -46,6 +86,7 @@ export function selectGames(games, {
   if (sort === "az") return rows.sort(byTitle);
   if (sort === "za") return rows.sort((a, b) => byTitle(b, a));
   if (sort === "played" || view === "recent") return rows.sort(byRecent);
+  if(q)return rows.sort((a,b)=>scores.get(a)-scores.get(b)||byRecommendation(a,b));
   return rows.sort(byRecommendation);
 }
 export function recommendations(games,current,n=6){games=games.filter(g=>g.launch!=="unavailable"&&g.launch!=="external");const modern=games.filter(g=>isModern(g)&&g.id!==current.id);if(isModern(current)&&modern.length>=n)games=modern;const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}

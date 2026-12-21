@@ -10,3 +10,15 @@
   .favorite{min-width:34px;min-height:34px}
   .filters{overflow-x:auto;scrollbar-width:thin}
 }
+
+.screen-reader{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.library-tools,.suggestions{display:flex;gap:8px;flex-wrap:wrap}
+.library-tools:has(>button[hidden]+button[hidden]){display:none}
+.page-head{flex-wrap:wrap}
+.suggestions{justify-content:center;margin:14px auto}
+.remove-recent{position:absolute;left:6px;top:6px;border-radius:5px;background:#17141be8;color:#fff;border:1px solid #ffffff38;display:grid;place-items:center;width:34px;height:34px}
+.remove-recent:hover{background:#503143}
+.remove-recent .icon{width:16px;height:16px}
+.game,.suggestions button{scroll-margin-top:calc(var(--top) + 16px)}
+#toast{width:max-content;max-width:calc(100vw - 26px);white-space:normal}
+#toast .text-button{color:var(--accent);margin-left:16px;font-weight:650;text-decoration:underline}
