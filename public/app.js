@@ -147,6 +147,24 @@ const canvas=$("snow"),ctx=canvas.getContext("2d");let w=1,h=1,particles=[],raf=
 function weatherSync(){const on=prefs.weather!=="off"&&!deviceMotion.matches&&!current&&!document.hidden&&!!ctx;canvas.hidden=!on;$("weather").setAttribute("aria-pressed",String(on));$("weather").title="Weather: "+prefs.weather;if(!on){cancelAnimationFrame(raf);raf=0;last=0;ctx?.clearRect(0,0,w,h)}else if(!raf){last=0;raf=requestAnimationFrame(tick)}}
 function tick(now){raf=0;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;ctx.clearRect(0,0,w,h);target*=.94;wind+=(target-wind)*.08;const rain=prefs.weather==="rain";ctx.lineCap="round";for(const p of particles){const vy=(rain?180:18)*p.z+(rain?130:8),vx=(rain?-35:Math.sin(now/1800+p.phase)*8)+wind*p.z;p.x=(p.x+vx*dt+w)%w;p.y+=vy*dt;if(p.y>h+20){p.y=-20;p.x=Math.random()*w}if(rain){ctx.beginPath();ctx.strokeStyle="rgba(180,208,235,"+(.12+p.z*.25)+")";ctx.lineWidth=.5+p.z*.7;ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-vx/vy*12*p.z,p.y-12*p.z);ctx.stroke()}else{ctx.beginPath();ctx.fillStyle="rgba(255,241,249,"+(.14+p.z*.38)+")";ctx.arc(p.x,p.y,.6+1.3*p.z,0,Math.PI*2);ctx.fill()}}raf=requestAnimationFrame(tick)}
 resize();addEventListener("resize",resize);addEventListener("pointermove",e=>{target=Math.max(-35,Math.min(35,e.movementX*1.5))},{passive:true});addEventListener("scroll",()=>{const delta=scrollY-scrollBefore;scrollBefore=scrollY;for(const p of particles)p.y=((p.y-delta*.04)%h+h)%h},{passive:true});document.addEventListener("visibilitychange",()=>{if(!document.hidden){followTheme();applyPrefs()}else weatherSync()});followTheme();applyPrefs();
-Promise.all([fetch("/catalog.json").then(r=>{if(!r.ok)throw Error("Catalog unavailable");return r.json()}),fetch("/game-aliases.json").then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([rows,map])=>{if(!Array.isArray(rows))throw Error("Invalid catalog");games=rows.filter(g=>g&&typeof g.id==="string"&&typeof g.title==="string"&&g.title&&typeof g.url==="string"&&safeUrl(g.url)&&!/maddox/i.test(g.url));if(!games.length)throw Error("Empty catalog");aliases=map||{};favorites=new Set(migrateIds([...favorites],aliases));recent=migrateIds(recent,aliases);put("ngp.saved",[...favorites]);put("ngp.recent",recent);route()}).catch(()=>{$("count").textContent="Library unavailable";$("list").replaceChildren();const retry=document.createElement("button");retry.className="quiet";retry.textContent="Could not load games. Retry";retry.onclick=()=>location.reload();$("list").append(retry)});
+// Other tabs can edit the library while a game stays open.
+addEventListener("storage",event=>{
+ if(event.key!==null&&!["ngp.saved","ngp.recent"].includes(event.key))return;
+ if(event.storageArea!==localStorage)return;
+ favorites=new Set(migrateIds(array("ngp.saved"),aliases));
+ recent=migrateIds(array("ngp.recent"),aliases).slice(0,100);
+ if(!games.length)return;
+ render();
+ if(current){syncFavorite(current,$("save"));fill("related-list",recommendations(games,current))}
+});
+function loadJSON(path,ms){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),ms);
+ return fetch(path,{signal:controller.signal}).then(r=>{
+  if(!r.ok)throw Error("Library unavailable");
+  return r.json();
+ }).finally(()=>clearTimeout(timer));
+}
+Promise.all([loadJSON("/catalog.json",20000),loadJSON("/game-aliases.json",8000).catch(()=>({}))]).then(([rows,map])=>{if(!Array.isArray(rows))throw Error("Invalid catalog");games=rows.filter(g=>g&&typeof g.id==="string"&&typeof g.title==="string"&&g.title&&typeof g.url==="string"&&safeUrl(g.url)&&!/maddox/i.test(g.url));if(!games.length)throw Error("Empty catalog");aliases=map||{};favorites=new Set(migrateIds([...favorites],aliases));recent=migrateIds(recent,aliases);put("ngp.saved",[...favorites]);put("ngp.recent",recent);route()}).catch(()=>{$("count").textContent="Library unavailable";$("list").replaceChildren();const retry=document.createElement("button");retry.className="quiet";retry.textContent="Could not load games. Retry";retry.onclick=()=>location.reload();$("list").append(retry)});
 
 deviceMotion.addEventListener?.("change",applyPrefs);
