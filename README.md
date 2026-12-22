@@ -4,7 +4,15 @@
 
 Games. Snow. Occasionally math.
 
-A browser game library with a searchable catalog, favorites, history and appearance settings. Favorites and history can be exported and imported from Settings.
+## Build a Play later queue
+
+1. Use **Play later** on any playable game. Open the list from the sidebar.
+2. Use the arrows beneath a game to move it earlier or later. The numbers show its place in the full queue, even when you search.
+3. Open a game and choose **Play next** to follow your order. Removing a game gives you a short window to undo the change.
+
+The queue syncs across tabs in the same browser. To move to another browser, export your library in **Settings** and import it there. Imports merge favorites, recent games and Play later entries with the existing library.
+
+For a quick launch, type an exact game title and press **Enter**. Press **↓** to browse matches.
 
 ## Development
 
@@ -25,6 +33,6 @@ The light/dark preference shares a non-sensitive appearance cookie with NGP Hub 
 
 ## Third-party games
 
-See [THIRD-PARTY.md](THIRD-PARTY.md) for source and attribution information. Game rights remain with their respective owners.
+The optional [Unity integration guide](unity/README.md) covers the Snow Rider scene component. See [THIRD-PARTY.md](THIRD-PARTY.md) for source and attribution information. Game rights remain with their respective owners.
 
 — nicholasgp

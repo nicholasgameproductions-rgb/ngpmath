@@ -1,8 +1,8 @@
 # Snow Rider — Unity scene integration
 
-An optional source component for an authorized, editable Unity project. It changes the actual scene lighting, fog, reflection intensity, skybox and world-space rain particles, rather than applying a webpage filter.
+The optional [scene controller](SnowRiderNightController.cs) changes lighting, fog, reflections, the skybox and world-space rain in an editable Unity project you have permission to modify.
 
-**Status:** integration code only. The original Unity project and editor are not available here. The embedded production WebGL game is unchanged.
+**Integration code only.** The original Unity project and editor are not available here. The embedded production WebGL game is unchanged.
 
 ## Integration
 
@@ -13,6 +13,10 @@ An optional source component for an authorized, editable Unity project. It chang
 5. Test menu, gameplay, restart, score persistence, audio and mobile rendering in the original editor before rebuilding WebGL.
 
 The replacement music only mutes the assigned background music source; sound effects retain their existing sources. Physics, collisions, scores and saves are not modified.
+
+## Verification
+
+Compare a daylight run with a night run on the same course. Toggle rain independently, restart the scene and check whether the music volume and sound effects behave as expected. Verify the exported WebGL build on a phone as well as in the editor.
 
 Keep an original backup, use licensed assets and obtain permission before deploying a modified game.
 
