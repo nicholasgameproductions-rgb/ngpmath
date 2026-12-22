@@ -22,3 +22,11 @@
 .game,.suggestions button{scroll-margin-top:calc(var(--top) + 16px)}
 #toast{width:max-content;max-width:calc(100vw - 26px);white-space:normal}
 #toast .text-button{color:var(--accent);margin-left:16px;font-weight:650;text-decoration:underline}
+
+.later-button{position:absolute;top:6px;left:6px;display:grid;place-items:center;width:34px;height:34px;background:#17141be8;color:#fff;border:1px solid #ffffff38;border-radius:5px;opacity:0}
+.later-button .icon{width:15px;height:15px}
+.tile:hover .later-button,.later-button:focus-visible,.later-button[aria-pressed=true]{opacity:1}
+.later-button[aria-pressed=true],#later[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#next-later{display:block;width:100%;margin-bottom:16px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#next-later[hidden],#later[hidden],.later-button[hidden]{display:none}
+@media(hover:none),(max-width:720px){.later-button{opacity:1}}

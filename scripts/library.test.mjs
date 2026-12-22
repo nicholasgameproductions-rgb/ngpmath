@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {selectGames,migrateIds,recommendations,playable,exactTitle,corrections} from '../public/library.mjs';
+import {randomChoices,selectGames,migrateIds,recommendations,playable,exactTitle,corrections} from '../public/library.mjs';
 const games=[{id:'a',title:'Snow Rider 3D',type:'HTML5',curated:true,rank:2},{id:'b',title:'Geometry Dash SubZero',type:'HTML5',brow:true,rank:9},{id:'c',title:'Minecraft WASM',type:'Minecraft',client:true,rank:0},{id:'d',title:'Duck Life',type:'Flash',duck:true,rank:20},{id:'e',title:'Block Blast',type:'HTML5',latest:true,curated:true,rank:8}];
 test('home, all, collections and platform',()=>{assert.deepEqual(selectGames(games).map(g=>g.id),['c','a','e','b']);assert.equal(selectGames(games,{view:'all'}).length,5);assert.deepEqual(selectGames(games,{view:'all',collection:'brow'}).map(g=>g.id),['b']);assert.deepEqual(selectGames(games,{view:'all',type:'Flash'}).map(g=>g.id),['d'])});
 test('global search and favorites/history',()=>{assert.deepEqual(selectGames(games,{query:'geometry subzero'}).map(g=>g.id),['b']);assert.deepEqual(selectGames(games,{view:'saved',favorites:['d']}).map(g=>g.id),['d']);assert.deepEqual(selectGames(games,{view:'recent',recent:['d','a']}).map(g=>g.id),['d','a'])});
@@ -35,4 +35,14 @@ test('one-character corrections stay within the provided collection',()=>{
  }
  assert.deepEqual(corrections([], 'Snow Ridre 3D'),[]);
  assert.deepEqual(corrections(games,'nope'),[]);
+});
+
+test('Play later preserves queue order while honoring search and platform',()=>{
+ const rows=[{id:'1',title:'Race',type:'HTML5'},{id:'2',title:'Race 2',type:'Flash'},{id:'3',title:'Gone',launch:'unavailable'}];
+ const scope={view:'later',later:['2','3','1']};
+ assert.deepEqual(selectGames(rows,scope).map(g=>g.id),['2','1']);
+ assert.deepEqual(selectGames(rows,{...scope,query:'race',type:'HTML5'}).map(g=>g.id),['1']);
+ assert.deepEqual(selectGames(rows,{view:'later'}),[]);
+ assert.deepEqual(randomChoices(rows,['1']).map(g=>g.id),['2']);
+ assert.deepEqual(randomChoices(rows,['1','2'],'2').map(g=>g.id),['1']);
 });

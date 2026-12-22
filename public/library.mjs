@@ -46,7 +46,7 @@ export function corrections(rows,query){
 }
 export function selectGames(games, {
   view = "home", collection = "", type = "all", query = "",
-  sort = "recommended", favorites = [], recent = []
+  sort = "recommended", favorites = [], recent = [], later = []
 } = {}) {
   const q = norm(query);
   const words = q ? q.split(" ") : [];
@@ -54,12 +54,14 @@ export function selectGames(games, {
   const scores=new Map();
   const saved = new Set(favorites);
   const history = new Map(recent.map((id, i) => [id, i]));
+  const queued = new Map(later.map((id,i)=>[id,i]));
   const personalView = view === "saved" || view === "recent";
   const curatedHome = !q && view === "home" && type === "all" && !collection;
 
   const rows = games.filter(g => {
     if (view === "saved" && !saved.has(g.id)) return false;
     if (view === "recent" && !history.has(g.id)) return false;
+    if (view === "later" && !queued.has(g.id)) return false;
     if (!personalView && !playable(g)) return false;
     if (words.length) {
       const label=searchText(g);
@@ -86,9 +88,18 @@ export function selectGames(games, {
   if (sort === "az") return rows.sort(byTitle);
   if (sort === "za") return rows.sort((a, b) => byTitle(b, a));
   if (sort === "played" || view === "recent") return rows.sort(byRecent);
+  if(view==="later")return rows.sort((a,b)=>queued.get(a.id)-queued.get(b.id));
   if(q)return rows.sort((a,b)=>scores.get(a)-scores.get(b)||byRecommendation(a,b));
   return rows.sort(byRecommendation);
 }
 export function recommendations(games,current,n=6){games=games.filter(g=>g.launch!=="unavailable"&&g.launch!=="external");const modern=games.filter(g=>isModern(g)&&g.id!==current.id);if(isModern(current)&&modern.length>=n)games=modern;const tokens=new Set(norm(current.tags).split(" ").filter(Boolean));return games.filter(g=>g.id!==current.id).map(g=>({g,score:(g.type===current.type?3:0)+(g.collection&&g.collection===current.collection?2:0)+(g.curated?2:0)+norm(g.tags).split(" ").filter(x=>tokens.has(x)).length*2})).sort((a,b)=>b.score-a.score||(a.g.rank??9999)-(b.g.rank??9999)).slice(0,n).map(x=>x.g)}
 
 export const playable=g=>g.launch!=='external'&&g.launch!=='unavailable';
+
+// Try a new game before repeating any of the last 100 launches.
+export function randomChoices(rows,recent,currentId){
+  const previous=new Set(recent);
+  const pool=rows.filter(g=>playable(g)&&g.id!==currentId);
+  const fresh=pool.filter(g=>!previous.has(g.id));
+  return fresh.length?fresh:pool;
+}

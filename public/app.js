@@ -1,12 +1,13 @@
-import {selectGames,migrateIds,recommendations,isModern,playable,corrections,exactTitle} from "./library.mjs?v=25";
+import {randomChoices,selectGames,migrateIds,recommendations,isModern,playable,corrections,exactTitle} from "./library.mjs?v=26";
 const $=id=>document.getElementById(id);
 const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const put=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}};
 const array=(key)=>{const v=get(key,[]);return Array.isArray(v)?v.filter(x=>typeof x==="string"):[]};
+let later=new Set(array("ngp.later"));
 let favorites=new Set(array("ngp.saved")),recent=array("ngp.recent"),games=[],visible=[],aliases={},current=null,view="home",collection="",type="all",limit=72,loadToken=0,timeout=0,toastTimer=0,previousScroll=0;
 const prefs={theme:"graphite",size:"normal",weather:get("ngp.snow",true)?"snow":"off",...get("ngp.preferences",{})};
 const deviceMotion=matchMedia("(prefers-reduced-motion: reduce)");delete prefs.reduced;
-function icon(id){const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg"),u=document.createElementNS(ns,"use");s.setAttribute("class","icon");s.setAttribute("aria-hidden","true");u.setAttribute("href","/icons.svg#"+id);s.append(u);return s}
+function icon(id){const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg"),u=document.createElementNS(ns,"use");s.setAttribute("class","icon");s.setAttribute("aria-hidden","true");u.setAttribute("href","/icons.svg?v=2#"+id);s.append(u);return s}
 function toast(message,undo){
  clearTimeout(toastTimer);
  const bar=$("toast");
@@ -47,13 +48,66 @@ function historyControl(tile,game,show){
  };
  tile.append(button);
 }
+function syncLater(g,b){
+ const queued=later.has(g.id);
+ b.setAttribute("aria-pressed",String(queued));
+ b.title=queued?"Remove from Play later":"Play later";
+ b.setAttribute("aria-label",b.title+" · "+g.title);
+ if(b===$("later"))$("later-label").textContent=queued?"Queued":"Play later";
+}
+function updateLater(){
+ $("later-count").textContent=later.size||"";
+ if(!current)return;
+ $("later").hidden=!playable(current);
+ syncLater(current,$("later"));
+ const ids=[...later],start=ids.indexOf(current.id)+1;
+ const next=ids.slice(start).concat(ids.slice(0,start)).find(id=>id!==current.id);
+ const item=games.find(g=>g.id===next),button=$("next-later");
+ button.hidden=!item;
+ if(item){
+  button.textContent="Play next · "+item.title;
+  button.onclick=()=>open(item);
+ }
+}
+function toggleLater(game){
+ const removing=later.has(game.id),position=[...later].indexOf(game.id);
+ function refresh(){
+  const saved=put("ngp.later",[...later]);
+  if(!current&&view==="later")render();
+  if(view==="later"&&current){
+   visible=selectGames(games,{view,collection,type,query:$("search").value,sort:$("sort").value,later:[...later],recent});
+   syncRandom();
+  }
+  document.querySelectorAll("[data-later]").forEach(button=>{if(button.dataset.later===game.id)syncLater(game,button)});
+  updateLater();
+  return saved;
+ }
+ if(removing)later.delete(game.id);else later.add(game.id);
+ const ok=refresh();
+ toast((removing?"Removed from Play later":"Added to Play later")+(ok?"":" · This tab only"),()=>{
+  if(removing){
+   const rows=[...later];rows.splice(position,0,game.id);later=new Set(rows);
+  }else later.delete(game.id);
+  toast(refresh()?"Change undone":"Undone in this tab only");
+ });
+}
 function syncFavorite(g,b){const yes=favorites.has(g.id);b.setAttribute("aria-pressed",String(yes));b.setAttribute("aria-label",(yes?"Remove favorite: ":"Save favorite: ")+g.title);b.title=yes?"Remove favorite":"Save favorite";if(b===$("save"))$("save-label").textContent=yes?"Saved":"Save"}
 function toggleFavorite(g){favorites.has(g.id)?favorites.delete(g.id):favorites.add(g.id);const saved=put("ngp.saved",[...favorites]);document.querySelectorAll("[data-favorite]").forEach(b=>{if(b.dataset.favorite===g.id)syncFavorite(g,b)});if(current?.id===g.id)syncFavorite(g,$("save"));$("saved-count").textContent=favorites.size||"";if(view==="saved"&&!current)render();toast(saved?(favorites.has(g.id)?"Added to favorites":"Removed from favorites"):"Storage unavailable. Favorites will last until reload.")}
 function safeUrl(s){try{const u=new URL(s,location.origin);return (u.protocol==="https:"||u.origin===location.origin)&&!u.username&&!u.password?u.href:null}catch{return null}}
-function card(g,priority=false){const wrap=document.createElement("article");wrap.className="tile";wrap.dataset.gameId=g.id;const b=document.createElement("button");b.className="game";b.title=g.title;const thumb=document.createElement("div");thumb.className="thumb";thumb.append(icon("game"));const urls=[...new Set([g.thumb,g.image,g.imageFallback].filter(Boolean).map(safeUrl).filter(Boolean))];if(urls.length){const img=new Image();img.alt="";img.loading=priority?"eager":"lazy";img.fetchPriority=priority?"high":"auto";img.decoding="async";img.referrerPolicy="no-referrer";if(g.client)img.className="client-cover";let i=0;img.onload=()=>img.classList.add("ready");img.onerror=()=>{if(++i<urls.length)img.src=urls[i];else img.remove()};thumb.append(img);img.src=urls[0]}const play=document.createElement("span");play.className="play-mark";play.append(icon("play"));thumb.append(play);const name=document.createElement("strong");name.className="name";name.textContent=g.client?"NGP Client · "+(g.id==="ngp-wasm"?"WASM":"JS"):g.title;b.setAttribute("aria-label",g.title);const kind=document.createElement("small");kind.className="kind";kind.textContent=g.launch==="external"?"Unavailable":g.launch==="unavailable"?"Unavailable":g.id==="ngp-track"?"Made by AI":g.client?"Minecraft 1.12.2":g.type;b.append(thumb,name,kind);b.onclick=()=>open(g);const f=document.createElement("button");f.className="favorite";f.dataset.favorite=g.id;f.append(icon("heart"));syncFavorite(g,f);f.onclick=()=>toggleFavorite(g);wrap.append(b,f);return wrap}
+function card(g,priority=false){const wrap=document.createElement("article");wrap.className="tile";wrap.dataset.gameId=g.id;const b=document.createElement("button");b.className="game";b.title=g.title;const thumb=document.createElement("div");thumb.className="thumb";thumb.append(icon("game"));const urls=[...new Set([g.thumb,g.image,g.imageFallback].filter(Boolean).map(safeUrl).filter(Boolean))];if(urls.length){const img=new Image();img.alt="";img.loading=priority?"eager":"lazy";img.fetchPriority=priority?"high":"auto";img.decoding="async";img.referrerPolicy="no-referrer";if(g.client)img.className="client-cover";let i=0;img.onload=()=>img.classList.add("ready");img.onerror=()=>{if(++i<urls.length)img.src=urls[i];else img.remove()};thumb.append(img);img.src=urls[0]}const play=document.createElement("span");play.className="play-mark";play.append(icon("play"));thumb.append(play);const name=document.createElement("strong");name.className="name";name.textContent=g.client?"NGP Client · "+(g.id==="ngp-wasm"?"WASM":"JS"):g.title;b.setAttribute("aria-label",g.title);const kind=document.createElement("small");kind.className="kind";kind.textContent=g.launch==="external"?"Unavailable":g.launch==="unavailable"?"Unavailable":g.id==="ngp-track"?"Made by AI":g.client?"Minecraft 1.12.2":g.type;b.append(thumb,name,kind);b.onclick=()=>open(g);const f=document.createElement("button");f.className="favorite";f.dataset.favorite=g.id;f.append(icon("heart"));syncFavorite(g,f);f.onclick=()=>toggleFavorite(g);wrap.append(b,f);
+ if(playable(g)){
+  const queue=document.createElement("button");queue.dataset.later=g.id;queue.className="later-button";
+  queue.append(icon("later"));syncLater(g,queue);queue.onclick=()=>toggleLater(g);wrap.append(queue);
+ }
+ return wrap}
 function fill(id,rows,priority=0){const el=$(id),existing=new Map([...el.children].map(n=>[n.dataset.gameId,n]));const nodes=rows.map((g,i)=>{
  const node=existing.get(g.id)||card(g,i<priority);
  historyControl(node,g,id==="list"&&view==="recent");
+ const laterButton=node.querySelector("[data-later]");
+ if(laterButton){
+  laterButton.hidden=id==="list"&&view==="recent";
+  if(laterButton.getAttribute("aria-pressed")!==String(later.has(g.id)))syncLater(g,laterButton);
+ }
  const button=node.querySelector("[data-favorite]");
  if(button?.getAttribute("aria-pressed")!==String(favorites.has(g.id)))syncFavorite(g,button);
  return node;
@@ -84,8 +138,8 @@ function updateView(){
 }
 function emptyState(query){
  const box=document.createElement("div");box.className="empty";
- const filtered=collection||type!=="all"||view==="saved"||view==="recent";
- box.textContent=query?"No matching games.":view==="saved"?"No favorites yet. Save a game with its heart button.":view==="recent"?"Nothing played yet.":"No more games in this collection.";
+ const filtered=collection||type!=="all"||view==="saved"||view==="recent"||view==="later";
+ box.textContent=query?"No matching games.":view==="later"?"Queue a game with its Play later button. Your list is saved in this browser.":view==="saved"?"No favorites yet. Save a game with its heart button.":view==="recent"?"Nothing played yet.":"No more games in this collection.";
  const choices=document.createElement("div");choices.className="suggestions";
  function suggest(label,value,global=false){
   const button=document.createElement("button");button.className="quiet";button.textContent=label;
@@ -96,14 +150,14 @@ function emptyState(query){
   choices.append(button);
  }
  if(query){
-  const available=selectGames(games,{view:view==="home"?"all":view,collection,type,favorites:[...favorites],recent});
+  const available=selectGames(games,{view:view==="home"?"all":view,collection,type,favorites:[...favorites],later:[...later],recent});
   for(const title of corrections(available,query))suggest("Try “"+title+"”",title);
  }
  if(filtered)suggest(query?"Search all games":"Browse all games",query,true);
  if(choices.childElementCount)box.append(choices);
  $("list").append(box);
 }
-function render(){const query=$("search").value.trim();visible=selectGames(games,{view,collection,type,query,sort:$("sort").value,favorites:[...favorites],recent});const isHome=view==="home"&&!query&&!collection&&type==="all"&&$("sort").value==="recommended";$("home-content").hidden=!isHome;$("clear-search").hidden=!query;$("library-title").textContent=query?"Search results":collection?({modern:"Popular games",latest:"Latest additions",brow:"Classic arcade",duck:"More games",gn:"New browser games",local:"NGP games"}[collection]||"Games"):type!=="all"?type:view==="saved"?"Favorites":view==="recent"?"Recently played":view==="home"?"Home":"All games";$("count").textContent=visible.length.toLocaleString()+(visible.length===1?" game":isHome?" handpicked games":" games");$("total-count").textContent=games.filter(playable).length.toLocaleString();$("saved-count").textContent=favorites.size||"";syncRandom();
+function render(){updateLater();const query=$("search").value.trim();visible=selectGames(games,{view,collection,type,query,sort:$("sort").value,favorites:[...favorites],later:[...later],recent});const isHome=view==="home"&&!query&&!collection&&type==="all"&&$("sort").value==="recommended";$("home-content").hidden=!isHome;$("clear-search").hidden=!query;$("library-title").textContent=query?"Search results":collection?({modern:"Popular games",latest:"Latest additions",brow:"Classic arcade",duck:"More games",gn:"New browser games",local:"NGP games"}[collection]||"Games"):type!=="all"?type:view==="later"?"Play later":view==="saved"?"Favorites":view==="recent"?"Recently played":view==="home"?"Home":"All games";$("count").textContent=visible.length.toLocaleString()+(visible.length===1?" game":isHome?" handpicked games":" games");$("total-count").textContent=games.filter(playable).length.toLocaleString();$("saved-count").textContent=favorites.size||"";syncRandom();
  let rows=visible;
  if(isHome){const continuing=recent.map(id=>games.find(g=>g.id===id)).filter(g=>g&&playable(g)).slice(0,6);$("continue-section").hidden=!continuing.length;fill("continue-list",continuing,Math.min(4,continuing.length));const continuingIds=new Set(continuing.map(g=>g.id));const picks=visible.filter(g=>!continuingIds.has(g.id)).slice(0,6);fill("featured-list",picks,continuing.length?0:4);const seen=new Set([...continuing,...picks].map(g=>g.id));const latest=visible.filter(g=>(g.latest||g.gn)&&!seen.has(g.id)).slice(0,6);$("latest-section").hidden=!latest.length;fill("latest-list",latest);const exclude=new Set([...continuing,...picks,...latest].map(g=>g.id));rows=visible.filter(g=>!exclude.has(g.id))}
  fill("list",rows.slice(0,limit),isHome?0:4);if(!rows.length)emptyState(query);
@@ -126,7 +180,7 @@ function open(g,push=true){
   returnFocus=document.activeElement;
   history.replaceState({limit,scroll:previousScroll},"",libraryURL());
  }
- current=g;syncRandom();if(playable(g)){recent=[g.id,...recent.filter(x=>x!==g.id)].slice(0,100);put("ngp.recent",recent)}document.body.classList.add("playing");$("library").hidden=true;$("player").hidden=false;$("title").textContent=g.title;$("kind").textContent=g.id==="ngp-track"?"HTML5 · Made by AI":g.client?"Minecraft · NGP Client":g.type;$("help-panel").hidden=true;syncFavorite(g,$("save"));fill("related-list",recommendations(games,g));$("report").href="https://github.com/nicholasgameproductions-rgb/ngpmath/issues/new?title="+encodeURIComponent("Game issue: "+g.title);document.title=g.title+" · NGP Math";if(push){
+ current=g;syncRandom();updateLater();if(playable(g)){recent=[g.id,...recent.filter(x=>x!==g.id)].slice(0,100);put("ngp.recent",recent)}document.body.classList.add("playing");$("library").hidden=true;$("player").hidden=false;$("title").textContent=g.title;$("kind").textContent=g.id==="ngp-track"?"HTML5 · Made by AI":g.client?"Minecraft · NGP Client":g.type;$("help-panel").hidden=true;syncFavorite(g,$("save"));fill("related-list",recommendations(games,g));$("report").href="https://github.com/nicholasgameproductions-rgb/ngpmath/issues/new?title="+encodeURIComponent("Game issue: "+g.title);document.title=g.title+" · NGP Math";if(push){
   const url=new URL(libraryURL(),location.href);url.searchParams.set("game",g.id);
   // Related games share the same return destination.
   if(history.state?.fromLibrary||history.state?.directGame)history.replaceState(history.state,"",url);
@@ -143,7 +197,7 @@ function route(){
    url.searchParams.set("game",canonical);
    history.replaceState(history.state?.fromLibrary?history.state:{directGame:true,limit},"",url);
   }
-  visible=selectGames(games,{view,collection,type,query:$("search").value,sort:$("sort").value,favorites:[...favorites],recent});
+  visible=selectGames(games,{view,collection,type,query:$("search").value,sort:$("sort").value,favorites:[...favorites],later:[...later],recent});
   open(g,false);
  }else{
   if(id){history.replaceState({limit},"",libraryURL());toast("Game not found. Try searching the library.")}
@@ -177,7 +231,7 @@ $("search").oninput=()=>{
  if(current)home();
  else{updateView();if(scrollY)scrollTo(0,0)}
 };
-$("clear-search").onclick=()=>{$("search").value="";limit=72;updateView();$("search").focus()};$("sort").onchange=()=>{limit=72;updateView()};$("more").onclick=()=>{limit+=72;updateView()};$("random").onclick=()=>{const pool=visible.filter(g=>playable(g)&&g.id!==current?.id);if(pool.length)open(pool[Math.floor(Math.random()*pool.length)])};$("back").onclick=backToLibrary;$("save").onclick=()=>{if(current)toggleFavorite(current)};$("reload").onclick=load;$("game-help").onclick=()=>{$("help-panel").hidden=!$("help-panel").hidden};$("share").onclick=async()=>{if(!current)return;try{await navigator.clipboard.writeText(location.origin+"/?game="+encodeURIComponent(current.id));toast("Game link copied")}catch{toast("Could not copy link")}};$("focus").onclick=()=>{const on=document.body.classList.toggle("theater");$("focus").setAttribute("aria-pressed",String(on))};$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $("stage").requestFullscreen()}catch{toast("Fullscreen unavailable")}};addEventListener("popstate",route);document.addEventListener("keydown",e=>{if($("preferences").open||e.isComposing)return;
+$("clear-search").onclick=()=>{$("search").value="";limit=72;updateView();$("search").focus()};$("sort").onchange=()=>{limit=72;updateView()};$("more").onclick=()=>{limit+=72;updateView()};$("random").onclick=()=>{const pool=randomChoices(visible,recent,current?.id);if(pool.length)open(pool[Math.floor(Math.random()*pool.length)])};$("back").onclick=backToLibrary;$("later").onclick=()=>{if(current&&playable(current))toggleLater(current)};$("save").onclick=()=>{if(current)toggleFavorite(current)};$("reload").onclick=load;$("game-help").onclick=()=>{$("help-panel").hidden=!$("help-panel").hidden};$("share").onclick=async()=>{if(!current)return;try{await navigator.clipboard.writeText(location.origin+"/?game="+encodeURIComponent(current.id));toast("Game link copied")}catch{toast("Could not copy link")}};$("focus").onclick=()=>{const on=document.body.classList.toggle("theater");$("focus").setAttribute("aria-pressed",String(on))};$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $("stage").requestFullscreen()}catch{toast("Fullscreen unavailable")}};addEventListener("popstate",route);document.addEventListener("keydown",e=>{if($("preferences").open||e.isComposing)return;
  if(e.key==="Escape"){
   if($("sidebar").classList.contains("open")){closeMenu();$("menu").focus()}
   else if(current&&document.body.classList.contains("theater"))$("focus").click();
@@ -199,7 +253,7 @@ function followTheme(){
 }
 function applyPrefs(){if(!["graphite","rose","midnight","light"].includes(prefs.theme))prefs.theme="graphite";if(!["small","normal","large"].includes(prefs.size))prefs.size="normal";if(!["snow","rain","off"].includes(prefs.weather))prefs.weather="off";document.body.dataset.theme=prefs.theme;document.body.dataset.size=prefs.size;document.body.classList.toggle("reduced",deviceMotion.matches);$("theme").value=prefs.theme;$("tile-size").value=prefs.size;$("weather-mode").value=prefs.weather;put("ngp.preferences",prefs);weatherSync()}
 function exportLibrary(){
- const blob=new Blob([JSON.stringify({format:"ngp-math-library-v1",favorites:[...favorites],recent},null,2)],{type:"application/json"});
+ const blob=new Blob([JSON.stringify({format:"ngp-math-library-v1",favorites:[...favorites],later:[...later],recent},null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="ngp-math-library.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -213,14 +267,16 @@ $("library-file").onchange=async e=>{
   const data=JSON.parse(await file.text());
   if(data.format!=="ngp-math-library-v1")throw Error("Not an NGP Math library backup");
   const valid=rows=>Array.isArray(rows)&&rows.length<=5000&&rows.every(id=>typeof id==="string"&&id.length<=150);
-  if(!valid(data.favorites)||!valid(data.recent))throw Error("Invalid library backup");
+  if(!valid(data.favorites)||!valid(data.recent)||(data.later!==undefined&&!valid(data.later)))throw Error("Invalid library backup");
+  const known=new Set(games.filter(playable).map(g=>g.id));
+  later=new Set(migrateIds([...later,...(data.later||[])],aliases).filter(id=>known.has(id)));
   // Merge instead of nuking the games someone already saved.
   favorites=new Set(migrateIds([...favorites,...data.favorites],aliases));
   recent=migrateIds([...recent,...data.recent],aliases).slice(0,100);
-  const saved=put("ngp.saved",[...favorites]),stored=put("ngp.recent",recent);render();
+  const saved=put("ngp.saved",[...favorites]),queued=put("ngp.later",[...later]),stored=put("ngp.recent",recent);render();
   if(current)fill("related-list",recommendations(games,current));
   if(current)syncFavorite(current,$("save"));
-  toast(saved&&stored?"Library merged":"Library merged in this tab only. Device storage unavailable.");
+  toast(saved&&stored&&queued?"Library merged":"Library merged in this tab only. Device storage unavailable.");
  }catch(err){toast(err.message)}
 };
 $("settings").onclick=()=>{$("preferences").showModal()};$("close-settings").onclick=()=>{$("preferences").close()};$("theme").onchange=()=>{prefs.theme=$("theme").value;if(prefs.theme!=="light")prefs.lastDark=prefs.theme;shareTheme(prefs.theme==="light"?"light":"dark");applyPrefs()};$("tile-size").onchange=()=>{prefs.size=$("tile-size").value;applyPrefs()};$("weather-mode").onchange=()=>{prefs.weather=$("weather-mode").value;applyPrefs()};$("density").onclick=()=>{prefs.size=({small:"normal",normal:"large",large:"small"})[prefs.size];applyPrefs()};$("weather").onclick=()=>{prefs.weather=prefs.weather==="off"?"snow":prefs.weather==="snow"?"rain":"off";applyPrefs();toast("Weather: "+prefs.weather)};
@@ -247,6 +303,6 @@ function loadJSON(path,ms){
   return r.json();
  }).finally(()=>clearTimeout(timer));
 }
-Promise.all([loadJSON("/catalog.json",20000),loadJSON("/game-aliases.json",8000).catch(()=>({}))]).then(([rows,map])=>{if(!Array.isArray(rows))throw Error("Invalid catalog");games=rows.filter(g=>g&&typeof g.id==="string"&&typeof g.title==="string"&&g.title&&typeof g.url==="string"&&safeUrl(g.url)&&!/maddox/i.test(g.url));if(!games.length)throw Error("Empty catalog");aliases=map||{};favorites=new Set(migrateIds([...favorites],aliases));recent=migrateIds(recent,aliases);put("ngp.saved",[...favorites]);put("ngp.recent",recent);route()}).catch(()=>{$("count").textContent="Library unavailable";$("list").replaceChildren();const retry=document.createElement("button");retry.className="quiet";retry.textContent="Could not load games. Retry";retry.onclick=()=>location.reload();$("list").append(retry)});
+Promise.all([loadJSON("/catalog.json",20000),loadJSON("/game-aliases.json",8000).catch(()=>({}))]).then(([rows,map])=>{if(!Array.isArray(rows))throw Error("Invalid catalog");games=rows.filter(g=>g&&typeof g.id==="string"&&typeof g.title==="string"&&g.title&&typeof g.url==="string"&&safeUrl(g.url)&&!/maddox/i.test(g.url));if(!games.length)throw Error("Empty catalog");aliases=map||{};const playableIds=new Set(games.filter(playable).map(g=>g.id));later=new Set(migrateIds([...later],aliases).filter(id=>playableIds.has(id)));favorites=new Set(migrateIds([...favorites],aliases));recent=migrateIds(recent,aliases);put("ngp.saved",[...favorites]);put("ngp.recent",recent);route()}).catch(()=>{$("count").textContent="Library unavailable";$("list").replaceChildren();const retry=document.createElement("button");retry.className="quiet";retry.textContent="Could not load games. Retry";retry.onclick=()=>location.reload();$("list").append(retry)});
 
 deviceMotion.addEventListener?.("change",applyPrefs);
