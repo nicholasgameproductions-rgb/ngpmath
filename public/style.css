@@ -30,3 +30,10 @@
 #next-later{display:block;width:100%;margin-bottom:16px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 #next-later[hidden],#later[hidden],.later-button[hidden]{display:none}
 @media(hover:none),(max-width:720px){.later-button{opacity:1}}
+
+.queue-order{display:flex;gap:6px;align-items:center;margin-top:7px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.queue-order span{margin-right:auto}
+.queue-order button{display:grid;place-items:center;min-width:34px;min-height:34px;padding:0;font-size:18px;border:1px solid currentColor;border-radius:7px;color:inherit}
+.queue-order button:is(:hover,:focus-visible):enabled{color:var(--accent)}
+.queue-order button:disabled{opacity:.36;cursor:default}
+@media(pointer:coarse){.queue-order button{min-width:40px;min-height:40px}}

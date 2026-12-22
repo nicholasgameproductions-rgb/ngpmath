@@ -69,6 +69,52 @@ function updateLater(){
   button.onclick=()=>open(item);
  }
 }
+// Reorder by ID so a filtered list still changes the correct positions.
+function queueControls(tile,game,position){
+ let tools=tile.querySelector(".queue-order");
+ if(!position){tools?.remove();return}
+ if(!tools){
+  tools=document.createElement("div");tools.className="queue-order";
+  const number=document.createElement("span");tools.append(number);
+  for(const [label,offset] of [["Earlier",-1],["Later",1]]){
+   const b=document.createElement("button");b.type="button";b.textContent=offset<0?"↑":"↓";
+   b.title="Move "+label.toLowerCase();b.setAttribute("aria-label",b.title+" · "+game.title);
+   b.onclick=()=>{
+    const list=[...later],from=list.indexOf(game.id);
+    const index=visible.findIndex(item=>item.id===game.id);
+    const neighbor=visible[index+offset],to=neighbor?list.indexOf(neighbor.id):-1;
+    if(current||view!=="later"||index<0||from<0||to<0)return;
+    [list[from],list[to]]=[list[to],list[from]];
+    later=new Set(list);const saved=put("ngp.later",list);
+    // Keep the moved tile visible across a Load more boundary.
+    if(index+offset>=limit)limit+=72;
+    render();
+    const target=b.disabled?tools.querySelector("button:not(:disabled)"):b;
+    target?.focus({preventScroll:true});tile.scrollIntoView({block:"nearest"});
+    toast("Moved to position "+(to+1)+(saved?"":" · This tab only"));
+   };
+   tools.append(b);
+  }
+  tile.append(tools);
+ }
+ const [number,up,down]=tools.children;
+ number.textContent="#"+position;number.title="Position in Play later";
+ up.disabled=visible[0]?.id===game.id;down.disabled=visible.at(-1)?.id===game.id;
+}
+window.addEventListener("storage",event=>{
+ if(event.key!=="ngp.later"||!games.length)return;
+ const known=new Set(games.filter(playable).map(g=>g.id));
+ later=new Set(migrateIds(array("ngp.later"),aliases).filter(id=>known.has(id)));
+ if(!current)render();
+ else{
+  updateLater();
+  if(view==="later"){
+   visible=selectGames(games,{view,collection,type,query:$("search").value,sort:$("sort").value,later:[...later]});
+   syncRandom();
+  }
+  fill("related-list",recommendations(games,current));
+ }
+});
 function toggleLater(game){
  const removing=later.has(game.id),position=[...later].indexOf(game.id);
  function refresh(){
@@ -100,9 +146,12 @@ function card(g,priority=false){const wrap=document.createElement("article");wra
   queue.append(icon("later"));syncLater(g,queue);queue.onclick=()=>toggleLater(g);wrap.append(queue);
  }
  return wrap}
-function fill(id,rows,priority=0){const el=$(id),existing=new Map([...el.children].map(n=>[n.dataset.gameId,n]));const nodes=rows.map((g,i)=>{
+function fill(id,rows,priority=0){
+ const positions=id==="list"&&view==="later"?new Map([...later].map((key,i)=>[key,i+1])):null;
+ const el=$(id),existing=new Map([...el.children].map(n=>[n.dataset.gameId,n]));const nodes=rows.map((g,i)=>{
  const node=existing.get(g.id)||card(g,i<priority);
  historyControl(node,g,id==="list"&&view==="recent");
+ queueControls(node,g,positions?.get(g.id));
  const laterButton=node.querySelector("[data-later]");
  if(laterButton){
   laterButton.hidden=id==="list"&&view==="recent";
@@ -157,7 +206,7 @@ function emptyState(query){
  if(choices.childElementCount)box.append(choices);
  $("list").append(box);
 }
-function render(){updateLater();const query=$("search").value.trim();visible=selectGames(games,{view,collection,type,query,sort:$("sort").value,favorites:[...favorites],later:[...later],recent});const isHome=view==="home"&&!query&&!collection&&type==="all"&&$("sort").value==="recommended";$("home-content").hidden=!isHome;$("clear-search").hidden=!query;$("library-title").textContent=query?"Search results":collection?({modern:"Popular games",latest:"Latest additions",brow:"Classic arcade",duck:"More games",gn:"New browser games",local:"NGP games"}[collection]||"Games"):type!=="all"?type:view==="later"?"Play later":view==="saved"?"Favorites":view==="recent"?"Recently played":view==="home"?"Home":"All games";$("count").textContent=visible.length.toLocaleString()+(visible.length===1?" game":isHome?" handpicked games":" games");$("total-count").textContent=games.filter(playable).length.toLocaleString();$("saved-count").textContent=favorites.size||"";syncRandom();
+function render(){updateLater();$("sort").hidden=view==="later";const query=$("search").value.trim();visible=selectGames(games,{view,collection,type,query,sort:$("sort").value,favorites:[...favorites],later:[...later],recent});const isHome=view==="home"&&!query&&!collection&&type==="all"&&$("sort").value==="recommended";$("home-content").hidden=!isHome;$("clear-search").hidden=!query;$("library-title").textContent=query?"Search results":collection?({modern:"Popular games",latest:"Latest additions",brow:"Classic arcade",duck:"More games",gn:"New browser games",local:"NGP games"}[collection]||"Games"):type!=="all"?type:view==="later"?"Play later":view==="saved"?"Favorites":view==="recent"?"Recently played":view==="home"?"Home":"All games";$("count").textContent=visible.length.toLocaleString()+(visible.length===1?" game":isHome?" handpicked games":" games");$("total-count").textContent=games.filter(playable).length.toLocaleString();$("saved-count").textContent=favorites.size||"";syncRandom();
  let rows=visible;
  if(isHome){const continuing=recent.map(id=>games.find(g=>g.id===id)).filter(g=>g&&playable(g)).slice(0,6);$("continue-section").hidden=!continuing.length;fill("continue-list",continuing,Math.min(4,continuing.length));const continuingIds=new Set(continuing.map(g=>g.id));const picks=visible.filter(g=>!continuingIds.has(g.id)).slice(0,6);fill("featured-list",picks,continuing.length?0:4);const seen=new Set([...continuing,...picks].map(g=>g.id));const latest=visible.filter(g=>(g.latest||g.gn)&&!seen.has(g.id)).slice(0,6);$("latest-section").hidden=!latest.length;fill("latest-list",latest);const exclude=new Set([...continuing,...picks,...latest].map(g=>g.id));rows=visible.filter(g=>!exclude.has(g.id))}
  fill("list",rows.slice(0,limit),isHome?0:4);if(!rows.length)emptyState(query);
